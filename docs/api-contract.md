@@ -31,18 +31,20 @@ Every error, including validation errors, 404s from unknown routes and unexpecte
 - `code` is stable and machine-readable: the frontend switches on `code`, never on `detail`.
 - `request_id` matches the `X-Request-ID` response header and the server logs.
 - Validation errors (422) add `errors: [{ "loc": [...], "msg": "...", "type": "..." }]`.
+  Submitted values are never echoed back, because they can contain passwords.
+- A client may send its own `X-Request-ID` (1–64 characters of `A–Z a–z 0–9 - _ .`);
+  anything else is replaced by a server-generated id.
 - 500 responses never include exception messages or stack traces.
 
 ### Status code policy
 
 | Status | Meaning in this API |
 |---|---|
-| 400 | Malformed request that is not a schema error (e.g. invalid JSON body) |
 | 401 | Missing, invalid or expired token; wrong credentials |
 | 403 | Authenticated but not allowed (not admin, not the booking owner) |
 | 404 | Resource does not exist (or is soft-deleted) |
 | 409 | Request is valid but conflicts with current state (sold out, already started, already cancelled, duplicate code or email) |
-| 422 | Request body or query parameters fail validation |
+| 422 | Request body or query parameters fail validation, including malformed JSON |
 | 500 | Unexpected server error |
 
 ## Endpoints
