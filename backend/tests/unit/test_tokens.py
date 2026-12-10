@@ -72,6 +72,8 @@ def test_unsigned_alg_none_token_is_rejected() -> None:
         _service().user_id_from(unsigned)
 
 
+# PyJWT warns that our key is short *for HS512*; forging such a token is the point here.
+@pytest.mark.filterwarnings("ignore::jwt.warnings.InsecureKeyLengthWarning")
 def test_token_using_a_different_algorithm_is_rejected() -> None:
     # Even with the right secret: only HS256 is accepted, so the algorithm in the token's
     # header can never choose how it is verified.
