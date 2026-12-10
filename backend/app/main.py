@@ -7,6 +7,8 @@ from fastapi import FastAPI
 
 from app.api import health
 from app.core.config import Settings, get_settings
+from app.core.errors import register_error_handlers
+from app.core.request_context import RequestIdMiddleware
 from app.db.session import build_engine, build_session_factory
 
 
@@ -28,6 +30,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = build_session_factory(engine)
+
+    app.add_middleware(RequestIdMiddleware)
+    register_error_handlers(app)
 
     app.include_router(health.router)
     return app
