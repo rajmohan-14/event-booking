@@ -1,0 +1,41 @@
+"""Application configuration, read from environment variables (and ``backend/.env``).
+
+Settings are passed explicitly into :func:`app.main.create_app` instead of being read from a
+global at import time, so tests can build an app against the test database without
+touching environment variables.
+"""
+
+from functools import lru_cache
+from typing import Annotated, Literal
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_name: str = "Event Booking API"
+    environment: Literal["development", "test", "production"] = "development"
+    log_level: str = "INFO"
+
+    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5433/event_booking"
+    db_pool_size: int = 10
+    db_max_overflow: int = 10
+    db_connect_timeout_seconds: int = 5
+
+    # NoDecode: read the raw env string ("a,b") and split it ourselves, instead of JSON.
+    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Settings for the running process, read once."""
+    return Settings()
