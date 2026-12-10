@@ -3,7 +3,7 @@
 from fastapi import APIRouter, status
 
 from app.api.deps import AuthServiceDep
-from app.schemas.auth import AuthResponse, RegisterRequest
+from app.schemas.auth import AuthResponse, LoginRequest, RegisterRequest
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -15,3 +15,9 @@ def register(payload: RegisterRequest, auth: AuthServiceDep) -> AuthResponse:
         email=payload.email, password=payload.password, full_name=payload.full_name
     )
     return AuthResponse.of(result)
+
+
+@router.post("/login")
+def login(payload: LoginRequest, auth: AuthServiceDep) -> AuthResponse:
+    """Exchange email and password for an access token."""
+    return AuthResponse.of(auth.login(email=payload.email, password=payload.password))

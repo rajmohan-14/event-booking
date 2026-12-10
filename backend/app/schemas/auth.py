@@ -33,6 +33,17 @@ class RegisterRequest(BaseModel):
         return value.lower()
 
 
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # A plain string, not EmailStr: a malformed email simply matches no account (401),
+    # rather than giving a different answer from an unknown one.
+    email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=254)]
+    # No minimum-length policy here (that is for choosing a password); the cap stops huge
+    # inputs being hashed.
+    password: Annotated[str, Field(min_length=1, max_length=128, strict=True)]
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

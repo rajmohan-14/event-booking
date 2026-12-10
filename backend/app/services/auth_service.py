@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.errors import ConflictError
-from app.core.passwords import hash_password
+from app.core.errors import ConflictError, UnauthorizedError
+from app.core.passwords import hash_password, simulate_password_check, verify_password
 from app.core.tokens import IssuedToken, TokenService
 from app.models import Role, User
 from app.repositories import users
@@ -19,6 +19,14 @@ class EmailAlreadyRegisteredError(ConflictError):
 
     def __init__(self) -> None:
         super().__init__("An account with this email already exists.")
+
+
+class InvalidCredentialsError(UnauthorizedError):
+    code = "INVALID_CREDENTIALS"
+
+    def __init__(self) -> None:
+        # Deliberately the same for an unknown email and a wrong password.
+        super().__init__("Incorrect email or password.")
 
 
 @dataclass(frozen=True)
@@ -61,6 +69,20 @@ class AuthService:
                 raise EmailAlreadyRegisteredError() from exc
             raise
 
+        return AuthResult(user=user, token=self._tokens.issue(user.id))
+
+    def login(self, *, email: str, password: str) -> AuthResult:
+        """Sign in with email and password.
+
+        Raises :class:`InvalidCredentialsError` for an unknown email or a wrong password,
+        with the same message and roughly the same response time in both cases.
+        """
+        user = users.get_by_email(self._session, normalise_email(email))
+        if user is None:
+            simulate_password_check(password)
+            raise InvalidCredentialsError()
+        if not verify_password(password, user.password_hash):
+            raise InvalidCredentialsError()
         return AuthResult(user=user, token=self._tokens.issue(user.id))
 
 
