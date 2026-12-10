@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.services import auth_service
+from tests.helpers import register
 
 LOGIN = "/api/auth/login"
 EMAIL = "raj@example.com"
@@ -15,12 +16,7 @@ PASSWORD = "correct horse battery"
 
 @pytest.fixture
 def registered_id(client: TestClient) -> uuid.UUID:
-    response = client.post(
-        "/api/auth/register",
-        json={"email": EMAIL, "password": PASSWORD, "full_name": "Raj Mohan"},
-    )
-    assert response.status_code == 201
-    return uuid.UUID(response.json()["user"]["id"])
+    return uuid.UUID(register(client, email=EMAIL, password=PASSWORD)["user"]["id"])
 
 
 def _without_request_id(body: dict[str, object]) -> dict[str, object]:
@@ -82,10 +78,7 @@ def test_unknown_email_still_costs_a_password_check(
 
 
 def test_password_must_match_exactly_including_spaces(client: TestClient) -> None:
-    client.post(
-        "/api/auth/register",
-        json={"email": EMAIL, "password": "  spaced password  ", "full_name": "Raj"},
-    )
+    register(client, email=EMAIL, password="  spaced password  ")
 
     trimmed = client.post(LOGIN, json={"email": EMAIL, "password": "spaced password"})
     exact = client.post(LOGIN, json={"email": EMAIL, "password": "  spaced password  "})
