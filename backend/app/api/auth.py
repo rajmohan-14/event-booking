@@ -2,8 +2,8 @@
 
 from fastapi import APIRouter, status
 
-from app.api.deps import AuthServiceDep
-from app.schemas.auth import AuthResponse, LoginRequest, RegisterRequest
+from app.api.deps import AuthServiceDep, CurrentUser
+from app.schemas.auth import AuthResponse, LoginRequest, RegisterRequest, UserResponse
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -21,3 +21,9 @@ def register(payload: RegisterRequest, auth: AuthServiceDep) -> AuthResponse:
 def login(payload: LoginRequest, auth: AuthServiceDep) -> AuthResponse:
     """Exchange email and password for an access token."""
     return AuthResponse.of(auth.login(email=payload.email, password=payload.password))
+
+
+@router.get("/me")
+def me(user: CurrentUser) -> UserResponse:
+    """The signed-in user's profile."""
+    return UserResponse.of(user)
