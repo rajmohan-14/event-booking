@@ -7,7 +7,9 @@ This is a pure ASGI middleware rather than Starlette's ``BaseHTTPMiddleware``, w
 known problems with context variables and streaming responses (ADR-018).
 """
 
+import logging
 import re
+import time
 import uuid
 from contextvars import ContextVar
 
@@ -56,3 +58,47 @@ class RequestIdMiddleware:
             await self.app(scope, receive, send_with_request_id)
         finally:
             request_id_var.reset(token)
+
+
+access_logger = logging.getLogger("app.access")
+
+
+class AccessLogMiddleware:
+    """Log one line per request: method, path, status and duration.
+
+    Must run inside :class:`RequestIdMiddleware` so the request id is already set.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        started = time.perf_counter()
+        status_code = 500  # if the app raises before responding, the client will get a 500
+
+        async def capture_status(message: Message) -> None:
+            nonlocal status_code
+            if message["type"] == "http.response.start":
+                status_code = message["status"]
+            await send(message)
+
+        try:
+            await self.app(scope, receive, capture_status)
+        finally:
+            access_logger.info(
+                "%s %s %s",
+                scope["method"],
+                scope["path"],
+                status_code,
+                extra={
+                    "method": scope["method"],
+                    "path": scope["path"],
+                    "status_code": status_code,
+                    "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+                    "request_id": request_id_var.get(),
+                },
+            )
