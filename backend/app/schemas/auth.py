@@ -1,0 +1,62 @@
+"""Request and response bodies for /api/auth (docs/api-contract.md)."""
+
+import uuid
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
+
+from app.models import User
+from app.services.auth_service import AuthResult
+
+# Passwords are never trimmed: surrounding spaces are part of what the user chose.
+Password = Annotated[str, Field(min_length=8, max_length=128, strict=True)]
+FullName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+class RegisterRequest(BaseModel):
+    # extra="forbid": unknown fields, e.g. {"role": "admin"}, are rejected rather than ignored.
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    password: Password
+    full_name: FullName
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _trim_email(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("email")
+    @classmethod
+    def _lower_case_email(cls, value: str) -> str:
+        return value.lower()
+
+
+class UserResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    email: str
+    full_name: str
+    role: str
+    created_at: datetime
+
+    @classmethod
+    def of(cls, user: User) -> "UserResponse":
+        return cls.model_validate(user)
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_in: int
+    user: UserResponse
+
+    @classmethod
+    def of(cls, result: AuthResult) -> "AuthResponse":
+        return cls(
+            access_token=result.token.access_token,
+            expires_in=result.token.expires_in,
+            user=UserResponse.of(result.user),
+        )

@@ -17,6 +17,9 @@ class Role(StrEnum):
 
 class User(Base):
     __tablename__ = "users"
+    # Fetch server-generated values (created_at) in the INSERT's RETURNING clause, so they
+    # are available after commit without another query.
+    __mapper_args__ = {"eager_defaults": True}
     __table_args__ = (
         CheckConstraint("role IN ('customer', 'admin')", name="role_allowed"),
         # Emails are case-insensitive for us; storing them lower-cased lets a plain UNIQUE
