@@ -7,9 +7,9 @@ suite migrates the test database this way).
 
 from logging.config import fileConfig
 
+from alembic import context
 from sqlalchemy import create_engine, pool
 
-from alembic import context
 from app.core.config import get_settings
 from app.db.base import Base
 from app.models import *  # noqa: F403  (registers every model on Base.metadata)

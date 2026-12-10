@@ -6,10 +6,14 @@ touching environment variables.
 """
 
 from functools import lru_cache
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+# Lets the project run out of the box in development and tests. Refused in production.
+DEVELOPMENT_JWT_SECRET = "development-only-secret-do-not-use-in-production"
+MIN_JWT_SECRET_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -24,6 +28,10 @@ class Settings(BaseSettings):
     db_max_overflow: int = 10
     db_connect_timeout_seconds: int = 5
 
+    # HS256 signing key (ADR-020). SecretStr keeps it out of logs and reprs.
+    jwt_secret: SecretStr = SecretStr(DEVELOPMENT_JWT_SECRET)
+    access_token_ttl_minutes: int = 60
+
     # NoDecode: read the raw env string ("a,b") and split it ourselves, instead of JSON.
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
 
@@ -33,6 +41,25 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def _secret_long_enough(cls, value: SecretStr) -> SecretStr:
+        if len(value.get_secret_value()) < MIN_JWT_SECRET_LENGTH:
+            raise ValueError(f"JWT_SECRET must be at least {MIN_JWT_SECRET_LENGTH} characters")
+        return value
+
+    @model_validator(mode="after")
+    def _real_secret_in_production(self) -> Self:
+        if (
+            self.environment == "production"
+            and self.jwt_secret.get_secret_value() == DEVELOPMENT_JWT_SECRET
+        ):
+            raise ValueError(
+                "JWT_SECRET must be set to a real secret in production "
+                "(e.g. `python -c 'import secrets; print(secrets.token_urlsafe(48))'`)"
+            )
+        return self
 
 
 @lru_cache

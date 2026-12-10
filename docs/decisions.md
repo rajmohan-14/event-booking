@@ -212,3 +212,60 @@ and how the decision could fail. Entries are added as the project is built.
 | Audit trail table | Not built | Booking `created_at` / `cancelled_at` and admin stats cover the core need in the time available. |
 | Refresh tokens | Not built | See ADR-011. |
 | `pg_trgm` search index | Not built | Sequential scan is cheap at this scale; documented as the production path. |
+
+## ADR-020: Account and session policy
+
+Decided by Raj Mohan on 2026-12-11. Each decision lists the alternative that was rejected
+and the cost accepted.
+
+### 1. Passwords: minimum 8 characters, no character-mix rules
+
+- **Why:** Current NIST guidance (SP 800-63B) favours length over composition rules.
+  Mix rules push people towards predictable patterns (`Password1!`) without adding much
+  strength, and they make sign-up more frustrating.
+- **Rejected:** 8+ characters with required upper/lower/digit/symbol.
+- **Trade-off:** Weak-but-long passwords such as `password123` are accepted. The production
+  answer is a breached-password check (e.g. the HIBP k-anonymity API), recorded as future
+  work.
+- **Also:** A **maximum of 128 characters**. Argon2 has no input limit, so without a cap a
+  multi-megabyte "password" becomes a cheap way to burn server CPU.
+
+### 2. Access tokens expire after 60 minutes
+
+- **Why:** Limits how long a leaked token is useful while keeping a normal session
+  uninterrupted.
+- **Rejected:** 24-hour tokens (more convenient, but a stolen token works all day).
+- **Trade-off:** There are no refresh tokens (ADR-011), so users sign in again after an hour.
+  Acceptable for this scope; the frontend sends the user to the login page on a 401.
+
+### 3. Registration signs the user in
+
+- **Why:** Saves a round trip and an extra screen. The response has the same shape as login
+  (`AuthResponse`), so the frontend handles both identically.
+- **Rejected:** Register, then log in separately.
+- **Trade-off:** Without email verification, a token is issued for an address nobody has
+  proven they own. Email verification is out of scope and recorded as future work.
+
+### 4. Duplicate email returns `409 EMAIL_ALREADY_REGISTERED`
+
+- **Why:** A clear message is better for real users who forgot they have an account.
+- **Rejected:** A generic response that hides whether the email exists.
+- **Trade-off:** The endpoint reveals that an email is registered (account enumeration).
+  Mitigations in production would be rate limiting on registration and login. **Login does
+  not leak this**: unknown email and wrong password return the same `401`, and an unknown
+  email still runs a hash verification so the two cases take similar time.
+
+### Implementation rules that follow from these decisions
+
+- **Hashing:** Argon2id via `pwdlib`, with the library's default parameters.
+- **Tokens:** HS256 signed with `JWT_SECRET`. The algorithm is a constant, not
+  configuration, and decoding accepts only that algorithm, so `alg: none` and algorithm
+  swapping are rejected. `exp`, `iat` and `sub` are required claims.
+- **Secret:** at least 32 characters. A development default exists so the project runs out
+  of the box, but the application refuses to start in `production` with that default.
+- **Emails** are trimmed and lower-cased before storage and lookup, so `Raj@Example.com`
+  and `raj@example.com` are the same account.
+- **Roles:** registration always creates a `customer`. A request that sends `role` is
+  rejected (422), and admins are created only by the `create-admin` command.
+- **Concurrent registration** with the same email: the database `UNIQUE` constraint decides,
+  and the loser receives the same 409 as any other duplicate.

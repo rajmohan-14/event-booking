@@ -9,8 +9,16 @@ Interactive docs are served by FastAPI at `/docs` (Swagger UI) and `/openapi.jso
 ## Authentication
 
 Protected endpoints require `Authorization: Bearer <access_token>`. The token is a JWT
-(HS256) with claims `sub` (user id), `iat` and `exp`. The user's role is loaded from the
-database on every request, not trusted from the token.
+(HS256) with claims `sub` (user id), `iat` and `exp`, valid for 60 minutes. The user's role
+is loaded from the database on every request, not trusted from the token.
+
+| Situation | Response |
+|---|---|
+| No `Authorization` header, or a scheme other than `Bearer` | `401 NOT_AUTHENTICATED` |
+| Token malformed, wrongly signed, expired, or for a user that no longer exists | `401 INVALID_TOKEN` |
+| Valid token, but the endpoint needs an admin | `403 ADMIN_REQUIRED` |
+
+Every 401 carries `WWW-Authenticate: Bearer`.
 
 ## Error format (RFC 9457 Problem Details)
 
