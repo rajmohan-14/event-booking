@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
+
 from app.core.clock import FixedClock
 from app.core.tokens import InvalidTokenError, TokenService
 

@@ -57,6 +57,8 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 [tool.ruff.lint.isort]
 # The project has an alembic/ folder (migrations); the import refers to the library.
 known-third-party = ["alembic"]
+# Explicit, so test files written before their module exists (TDD) are grouped correctly.
+known-first-party = ["app"]
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI's dependency-injection idiom puts Depends()/Query() in argument defaults.
