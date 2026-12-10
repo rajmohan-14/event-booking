@@ -1,0 +1,214 @@
+# Engineering Decision Log
+
+Each entry records what was decided, why, what else was considered, the trade-offs accepted,
+and how the decision could fail. Entries are added as the project is built.
+
+---
+
+## ADR-001: FastAPI for the backend
+
+- **Decision:** Python + FastAPI.
+- **Why:** Pydantic validation at the edge, dependency injection built into the framework
+  (`Depends`) that tests can override, and OpenAPI docs generated from the same type hints
+  that validate requests, so the docs cannot drift from the code.
+- **Alternatives:** Django + DRF (batteries included, but the ORM and admin are more than
+  this API needs and its DI story is weaker); NestJS (comparable structure, different
+  language).
+- **Trade-offs:** FastAPI is a thin framework; structure (layers, error handling,
+  transactions) is our responsibility rather than the framework's.
+
+## ADR-002: PostgreSQL instead of MongoDB
+
+- **Decision:** PostgreSQL 16.
+- **Why:** The core problem is a multi-row invariant: a seat count and a booking must change
+  together or not at all. That calls for ACID transactions, row-level locks, foreign keys and
+  `CHECK` constraints, which are PostgreSQL's home ground. The data is naturally relational
+  (users → bookings ← events).
+- **Alternatives:** MongoDB has multi-document transactions, but constraints such as
+  "seats never negative" or "total = unit price × tickets" would live only in application
+  code. SQLite has no `SELECT … FOR UPDATE` and serialises all writers.
+- **Trade-offs:** Schema migrations are required for every change (handled by Alembic).
+
+## ADR-003: Synchronous SQLAlchemy 2.x, not async
+
+- **Decision:** Sync SQLAlchemy sessions with psycopg 3; FastAPI runs sync endpoints in its
+  thread pool.
+- **Why:** Booking correctness comes from database locks, not from the event loop. Sync code
+  is simpler to reason about, debug and test; the 100-thread concurrency test is plain
+  `threading`. At the load this system targets, the thread pool is not a bottleneck.
+- **Alternatives:** `AsyncSession` + asyncpg: higher concurrency per process, but more
+  complex session lifecycles, async test fixtures and easy-to-miss lazy-loading errors.
+- **Trade-offs:** Each in-flight request holds a worker thread. Scaling is done with more
+  worker processes; the database connection pool is the real limit either way.
+- **Failure scenario:** Long-running requests exhaust the thread pool (default 40). Mitigated
+  by keeping transactions short and bounded by `page_size` limits.
+
+## ADR-004: Layered structure — routers, services, repositories, models
+
+- **Decision:** Routers handle HTTP (parsing, auth dependencies, status codes); services own
+  business rules **and transaction boundaries**; repositories hold queries; models declare
+  tables and constraints.
+- **Why:** The booking rules must be testable without HTTP and must not be scattered across
+  route functions. Putting the transaction in the service means one place decides what is
+  atomic.
+- **Alternatives:** Fat route handlers (fast to write, hard to test and reuse); a generic
+  `BaseRepository[T]` with interfaces for everything (abstraction with no second
+  implementation to justify it).
+- **Trade-offs:** More files than a minimal app. Repositories are deliberately thin
+  functions, not a framework.
+
+## ADR-005: Pessimistic row lock for booking
+
+- **Decision:** Inside one transaction: `SELECT … FROM events WHERE id = :id FOR UPDATE`,
+  validate, decrement `seats_available`, insert the booking, commit.
+- **Why:** Concurrent bookings for the same event queue on that event's row, so the second
+  booker always sees the first booker's decrement. Bookings for different events do not
+  block each other. The check-then-write is atomic, and specific errors (sold out vs.
+  started vs. too many tickets) are easy to produce.
+- **Defence in depth:** `CHECK (seats_available >= 0)` makes overselling impossible even if
+  a future code path forgets the lock: the transaction fails instead of corrupting data.
+- **Alternatives:**
+  - *Conditional update* `UPDATE … SET seats = seats - :n WHERE id = :id AND seats >= :n
+    RETURNING …`: equally safe and one round trip shorter, but a zero-row result needs a
+    second query to explain *why* it failed.
+  - *Optimistic locking* (version column): no locks held, but under contention for the
+    last seats most requests fail and must retry, which is exactly the hot-event case.
+  - *`SERIALIZABLE` isolation*: correct, but turns contention into serialisation failures
+    that every caller must retry.
+- **Trade-offs:** A very popular event serialises its bookers on one row. Each transaction
+  is a few milliseconds, so throughput per event is in the hundreds per second, far beyond
+  this system's needs. Beyond that, the answer is seat inventory sharding or a queue.
+- **Proof (planned):** `tests/concurrency` will run 100 simultaneous bookings against the
+  last 5 seats and assert that exactly 5 tickets are sold. The plan is to write the naive
+  read-check-write version first and watch this test fail before adding the lock.
+
+## ADR-006: Cancellation and lock ordering
+
+- **Decision:** Cancellation locks the **event row first, then the booking row**, re-checks
+  status, owner and start time under the lock, marks the booking cancelled and restores
+  seats in the same transaction.
+- **Why:** Two simultaneous cancels of one booking: the second waits on the lock, then sees
+  `cancelled` and receives 409, so seats are restored exactly once. Every code path that
+  locks both rows takes them in the same order (event → booking), which rules out deadlock
+  between booking and cancellation.
+- **Alternatives:** Conditional `UPDATE bookings SET status = 'cancelled' WHERE status =
+  'confirmed'` + seat increment: also correct; locking keeps both flows structurally
+  identical and easy to explain.
+
+## ADR-007: Idempotency keys for booking
+
+- **Decision:** Optional `Idempotency-Key` header on `POST /events/{id}/book`, stored on the
+  booking row with `UNIQUE (user_id, idempotency_key)`. A repeat with the same key returns
+  the original booking (`200`) instead of creating another. Same key with a different event
+  or ticket count returns `422 IDEMPOTENCY_KEY_REUSED`.
+- **Why:** Double-clicks and client retries after a timeout are the realistic source of
+  duplicate bookings. If the server committed but the response was lost, the client retries
+  with the same key and receives the booking that already exists.
+- **Why on the booking row:** The key is written in the same transaction as the booking, so
+  "booking exists" and "key recorded" can never disagree. A separate idempotency table would
+  need the same transaction anyway.
+- **Alternatives:** No idempotency (simplest; duplicates possible); a Redis-based key store
+  (another moving part and a consistency gap between Redis and Postgres).
+- **Trade-offs:** Keys never expire. Fine at this scale; a production system would scope
+  them by time.
+
+## ADR-008: Money as `Decimal`, price snapshot on the booking
+
+- **Decision:** `NUMERIC(10,2)` in the database, `Decimal` in Python, strings in JSON.
+  Each booking stores `unit_price` and `total_price` at booking time, with
+  `CHECK (total_price = unit_price * tickets)`.
+- **Why:** Binary floats cannot represent most decimal prices exactly. The snapshot means a
+  later price change by an admin never alters what a customer already paid.
+
+## ADR-009: Injected clock
+
+- **Decision:** Every "now" comes from a `Clock` dependency.
+- **Why:** "Cannot book an event that has started" has an exact boundary. Tests freeze the
+  clock at that boundary instead of sleeping or creating events a few seconds in the future,
+  which would be flaky.
+
+## ADR-010: Tests run against real PostgreSQL
+
+- **Decision:** Integration, API and concurrency tests use a real PostgreSQL test database,
+  locally via Docker Compose and in CI via a container.
+- **Why:** The most important behaviour (locks, constraints, transaction rollback) does not
+  exist in SQLite or in mocks. A test that passes against a fake proves nothing about it.
+- **Trade-offs:** Tests need Docker running and are slower than pure unit tests. Pure rules
+  still get fast unit tests with no database.
+- **Detail:** PostgreSQL's default `max_connections` is 100. The 100-user concurrency test
+  plus the app's own pool would exceed it, so the database container starts with
+  `max_connections=200`.
+
+## ADR-011: JWT authentication
+
+- **Decision:** PyJWT, HS256, 60-minute access tokens with `sub`, `iat`, `exp`; algorithm
+  pinned on decode; the user (and role) is loaded from the database on every request.
+- **Why:** Stateless and simple to verify. Loading the user means a deleted or demoted user
+  loses access immediately instead of when their token expires, at the cost of one
+  primary-key lookup.
+- **Alternatives:** Role inside the token (saves a query, stale for up to the token's
+  lifetime); server-side sessions (revocable, but adds session storage); python-jose
+  (less actively maintained than PyJWT).
+- **Known limitation:** No refresh tokens or revocation list; users log in again after expiry.
+
+## ADR-012: Password hashing with Argon2id (pwdlib)
+
+- **Decision:** `pwdlib` with Argon2id.
+- **Why:** Argon2id is memory-hard, which makes GPU cracking expensive. passlib, the library
+  most tutorials use, is unmaintained and has compatibility issues with current bcrypt
+  releases.
+- **Also:** Login returns the same 401 for unknown email and wrong password, so the endpoint
+  cannot be used to discover which emails are registered.
+
+## ADR-013: RFC 9457 Problem Details for every error
+
+- **Decision:** One error shape for all failures, with a stable `code` and a `request_id`.
+- **Why:** The frontend handles errors by `code` in one place; support can match a user's
+  error to a log line by `request_id`. Using a published standard avoids inventing a format.
+
+## ADR-014: Soft delete for events
+
+- **Decision:** `DELETE /api/events/:id` sets `deleted_at`. Deleted events disappear from
+  listings and cannot be booked; existing bookings remain visible to their owners.
+- **Why:** A hard delete would either cascade and destroy booking records, which the spec
+  requires to be stored, or be blocked by the foreign key.
+- **Trade-off:** Every event query must filter `deleted_at IS NULL`; centralised in the
+  repository. Event codes stay reserved after deletion to avoid ambiguity on old bookings.
+
+## ADR-015: Seat counts change only through dedicated operations
+
+- **Decision:** `PUT /events/:id` cannot change seats. Seats change only through booking,
+  cancellation and `add-seats`. `total_seats` is stored alongside `seats_available`.
+- **Why:** An editable seat count could be set below what has already been sold. With
+  dedicated operations the invariant `total = available + sold` holds and is tested.
+
+## ADR-016: Event listing requires authentication
+
+- **Decision:** `GET /api/events` and `/search` require a token, as the spec lists them
+  under "Events (Protected)". Visitors see a landing page and the sign-in/sign-up screens.
+- **Trade-off:** Public browsing would be friendlier for discovery; it is a one-line change
+  of dependency if the product decision changes.
+
+## ADR-017: Categories as `VARCHAR` + `CHECK`, not a native enum
+
+- **Why:** Adding a value to a native PostgreSQL `ENUM` needs special migration handling; a
+  `CHECK` constraint is a normal migration. A lookup table would be justified only if admins
+  managed categories at runtime.
+
+## ADR-018: Pure ASGI middleware for request IDs
+
+- **Decision:** Request IDs are assigned by a small pure-ASGI middleware, not Starlette's
+  `BaseHTTPMiddleware`.
+- **Why:** `BaseHTTPMiddleware` has known pitfalls with context variables and streaming
+  responses. The request ID is stored on the request scope so even the 500 handler can
+  report it.
+
+## ADR-019: Scope decisions
+
+| Considered | Decision | Reason |
+|---|---|---|
+| API rate limiting | Not built | An in-memory limiter is wrong with multiple workers; a correct one needs Redis. Recorded as future work. |
+| QR tickets / receipts | Not built | Without a check-in endpoint a QR code is decorative. |
+| Audit trail table | Not built | Booking `created_at` / `cancelled_at` and admin stats cover the core need in the time available. |
+| Refresh tokens | Not built | See ADR-011. |
+| `pg_trgm` search index | Not built | Sequential scan is cheap at this scale; documented as the production path. |
