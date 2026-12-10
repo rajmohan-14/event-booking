@@ -1,3 +1,5 @@
 """ORM models. Every model module is imported here so Alembic sees all tables."""
 
-__all__: list[str] = []
+from app.models.user import Role, User
+
+__all__ = ["Role", "User"]
