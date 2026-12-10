@@ -15,6 +15,7 @@ venv/
 .coverage
 coverage.xml
 htmlcov/
+test-results.xml
 
 # Node / frontend
 node_modules/
