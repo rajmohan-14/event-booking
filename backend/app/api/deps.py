@@ -10,7 +10,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.core.errors import UnauthorizedError
+from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.tokens import InvalidTokenError, TokenService
 from app.db.session import get_db
 from app.models import User
@@ -66,3 +66,20 @@ def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+class AdminRequiredError(ForbiddenError):
+    code = "ADMIN_REQUIRED"
+
+    def __init__(self) -> None:
+        super().__init__("Only administrators can do this.")
+
+
+def require_admin(user: CurrentUser) -> User:
+    """The current user, who must be an admin: 401 if signed out, 403 if not an admin."""
+    if not user.is_admin:
+        raise AdminRequiredError()
+    return user
+
+
+AdminUser = Annotated[User, Depends(require_admin)]

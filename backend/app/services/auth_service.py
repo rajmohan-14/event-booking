@@ -45,30 +45,10 @@ class AuthService:
         self._tokens = tokens
 
     def register(self, *, email: str, password: str, full_name: str) -> AuthResult:
-        """Create a customer account and sign it in.
-
-        Raises :class:`EmailAlreadyRegisteredError` if the email is taken, including when a
-        simultaneous registration wins the race between our check and our insert.
-        """
-        email = normalise_email(email)
-        if users.get_by_email(self._session, email) is not None:
-            raise EmailAlreadyRegisteredError()
-
-        user = User(
-            email=email,
-            full_name=full_name,
-            password_hash=hash_password(password),
-            role=Role.CUSTOMER.value,
+        """Create a customer account and sign it in."""
+        user = create_user(
+            self._session, email=email, password=password, full_name=full_name, role=Role.CUSTOMER
         )
-        self._session.add(user)
-        try:
-            self._session.commit()
-        except IntegrityError as exc:
-            self._session.rollback()
-            if _violated_constraint(exc) == UNIQUE_EMAIL_CONSTRAINT:
-                raise EmailAlreadyRegisteredError() from exc
-            raise
-
         return AuthResult(user=user, token=self._tokens.issue(user.id))
 
     def login(self, *, email: str, password: str) -> AuthResult:
@@ -84,6 +64,30 @@ class AuthService:
         if not verify_password(password, user.password_hash):
             raise InvalidCredentialsError()
         return AuthResult(user=user, token=self._tokens.issue(user.id))
+
+
+def create_user(session: Session, *, email: str, password: str, full_name: str, role: Role) -> User:
+    """Create and commit an account. Used by registration and by the create-admin command.
+
+    Raises :class:`EmailAlreadyRegisteredError` if the email is taken, including when a
+    simultaneous registration wins the race between our check and our insert.
+    """
+    email = normalise_email(email)
+    if users.get_by_email(session, email) is not None:
+        raise EmailAlreadyRegisteredError()
+
+    user = User(
+        email=email, full_name=full_name, password_hash=hash_password(password), role=role.value
+    )
+    session.add(user)
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        if _violated_constraint(exc) == UNIQUE_EMAIL_CONSTRAINT:
+            raise EmailAlreadyRegisteredError() from exc
+        raise
+    return user
 
 
 def _violated_constraint(exc: IntegrityError) -> str | None:

@@ -6,11 +6,14 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
+from app.core.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from app.models import User
 from app.services.auth_service import AuthResult
 
 # Passwords are never trimmed: surrounding spaces are part of what the user chose.
-Password = Annotated[str, Field(min_length=8, max_length=128, strict=True)]
+Password = Annotated[
+    str, Field(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH, strict=True)
+]
 FullName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
@@ -41,7 +44,7 @@ class LoginRequest(BaseModel):
     email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=254)]
     # No minimum-length policy here (that is for choosing a password); the cap stops huge
     # inputs being hashed.
-    password: Annotated[str, Field(min_length=1, max_length=128, strict=True)]
+    password: Annotated[str, Field(min_length=1, max_length=MAX_PASSWORD_LENGTH, strict=True)]
 
 
 class UserResponse(BaseModel):

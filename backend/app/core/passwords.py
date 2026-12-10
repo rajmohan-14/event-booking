@@ -8,6 +8,10 @@ from pwdlib import PasswordHash
 from pwdlib.exceptions import UnknownHashError
 from pwdlib.hashers.argon2 import Argon2Hasher
 
+# ADR-020: length is the only rule. The maximum stops huge inputs being hashed.
+MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_LENGTH = 128
+
 _password_hash = PasswordHash((Argon2Hasher(),))
 
 # A real hash of a random value, so checking against it costs the same as a real check.
