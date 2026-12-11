@@ -120,7 +120,7 @@ def test_keys_belong_to_one_user(
     assert mine.json()["id"] != theirs.json()["id"]
 
 
-@pytest.mark.parametrize("key", ["", "x" * 65, "has spaces", "emoji-🎟"])
+@pytest.mark.parametrize("key", ["", "x" * 65, "has spaces", "path/like", "semi;colon"])
 def test_malformed_keys_are_rejected(
     client: TestClient, customer_headers: dict[str, str], event: dict[str, Any], key: str
 ) -> None:
