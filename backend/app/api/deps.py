@@ -10,6 +10,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.api.cookies import SESSION_COOKIE
 from app.core.clock import Clock
 from app.core.config import Settings
 from app.core.errors import ForbiddenError, UnauthorizedError
@@ -68,18 +69,31 @@ _bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_current_user(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
     session: DbSession,
     tokens: TokenServiceDep,
 ) -> User:
-    """The user making the request, loaded fresh from the database (ADR-011).
+    """The user making the request, loaded fresh from the database (ADR-011, ADR-023).
 
-    No header, another scheme or an empty token: NOT_AUTHENTICATED. A token that is
+    An Authorization header, if present, alone decides: a usable Bearer token or nothing.
+    The session cookie is used only when there is no Authorization header at all, so a bad
+    header is never replaced by a good cookie.
+
+    No credentials, another scheme, or an empty token: NOT_AUTHENTICATED. A token that is
     invalid, expired, or names a user who no longer exists: INVALID_TOKEN.
     """
-    if credentials is None:
-        raise NotAuthenticatedError()
-    user = users.get_by_id(session, tokens.user_id_from(credentials.credentials))
+    if "authorization" in request.headers:
+        # HTTPBearer gives None for a missing, malformed or non-Bearer header alike, so the
+        # header's presence must be checked here, not inferred from `credentials`.
+        if credentials is None:
+            raise NotAuthenticatedError()
+        token = credentials.credentials
+    else:
+        token = request.cookies.get(SESSION_COOKIE, "")
+        if not token:
+            raise NotAuthenticatedError()
+    user = users.get_by_id(session, tokens.user_id_from(token))
     if user is None:
         raise InvalidTokenError()
     return user
