@@ -4,10 +4,36 @@ import uuid
 
 from fastapi import APIRouter, Response, status
 
-from app.api.deps import AdminUser, ClockDep, EventServiceDep
+from app.api.deps import AdminUser, ClockDep, CurrentUser, EventServiceDep
+from app.schemas.common import Page, PageQuery
 from app.schemas.events import EventCreate, EventResponse, EventUpdate
 
 router = APIRouter(prefix="/api/events", tags=["events"])
+
+
+@router.get("")
+def list_events(
+    user: CurrentUser, service: EventServiceDep, clock: ClockDep, paging: PageQuery
+) -> Page[EventResponse]:
+    """Upcoming events, soonest first."""
+    items, total = service.list_upcoming(offset=paging.offset, limit=paging.page_size)
+    now = clock.now()
+    return Page(
+        items=[EventResponse.of(event, now) for event in items],
+        page=paging.page,
+        page_size=paging.page_size,
+        total=total,
+    )
+
+
+# Routes with a literal path (such as /search) must be declared above this one, or
+# "/{event_id}" would capture them and fail to parse "search" as a UUID.
+@router.get("/{event_id}")
+def get_event(
+    event_id: uuid.UUID, user: CurrentUser, service: EventServiceDep, clock: ClockDep
+) -> EventResponse:
+    """One event, including events that have started (shown as not bookable)."""
+    return EventResponse.of(service.get(event_id), clock.now())
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

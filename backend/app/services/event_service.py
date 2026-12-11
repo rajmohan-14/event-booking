@@ -75,6 +75,18 @@ class EventService:
         self._commit()
         return event
 
+    def get(self, event_id: uuid.UUID) -> Event:
+        """A non-deleted event, upcoming or not."""
+        event = events.get_active(self._session, event_id)
+        if event is None:
+            raise EventNotFoundError()
+        return event
+
+    def list_upcoming(self, *, offset: int, limit: int) -> tuple[list[Event], int]:
+        return events.list_upcoming(
+            self._session, now=self._clock.now(), offset=offset, limit=limit
+        )
+
     def update(self, event_id: uuid.UUID, details: EventDetails) -> Event:
         """Replace an event's editable fields. Seats are never changed here (ADR-015)."""
         event = self._locked_upcoming_event(event_id)
