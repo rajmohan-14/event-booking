@@ -1,9 +1,13 @@
 """Queries for events. Every query excludes soft-deleted events unless it says otherwise."""
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
+from enum import StrEnum
+from typing import Any
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Event
@@ -22,21 +26,71 @@ def get_active(session: Session, event_id: uuid.UUID, *, for_update: bool = Fals
     return session.scalar(query)
 
 
-def list_upcoming(
-    session: Session, *, now: datetime, offset: int, limit: int
-) -> tuple[list[Event], int]:
-    """Non-deleted events starting after ``now``, soonest first, and the total count.
+@dataclass(frozen=True)
+class EventFilters:
+    """Search criteria; ``None`` means "any". Combined with AND."""
 
-    Ordered by (starts_at, code): a total order, so consecutive pages never overlap or skip
-    events that start at the same moment.
-    """
-    query = _upcoming(now)
+    name: str | None = None
+    venue: str | None = None
+    category: str | None = None
+    starts_from: datetime | None = None
+    starts_to: datetime | None = None
+    min_price: Decimal | None = None
+    max_price: Decimal | None = None
+
+
+class SortOrder(StrEnum):
+    STARTS_AT = "starts_at"
+    STARTS_AT_DESC = "-starts_at"
+    PRICE = "ticket_price"
+    PRICE_DESC = "-ticket_price"
+
+
+# Every ordering ends in a unique column (code), giving a total order: consecutive pages
+# never overlap or skip rows that tie on the sort key.
+_ORDERINGS: dict[SortOrder, tuple[Any, ...]] = {
+    SortOrder.STARTS_AT: (Event.starts_at, Event.code),
+    SortOrder.STARTS_AT_DESC: (Event.starts_at.desc(), Event.code),
+    SortOrder.PRICE: (Event.ticket_price, Event.starts_at, Event.code),
+    SortOrder.PRICE_DESC: (Event.ticket_price.desc(), Event.starts_at, Event.code),
+}
+
+
+def search_upcoming(
+    session: Session,
+    *,
+    now: datetime,
+    filters: EventFilters,
+    sort: SortOrder,
+    offset: int,
+    limit: int,
+) -> tuple[list[Event], int]:
+    """Non-deleted events starting after ``now`` that match ``filters``, and their count."""
+    query = select(Event).where(Event.deleted_at.is_(None), Event.starts_at > now)
+    if filters.name:
+        query = query.where(Event.name.ilike(_containing(filters.name), escape="\\"))
+    if filters.venue:
+        query = query.where(Event.venue.ilike(_containing(filters.venue), escape="\\"))
+    if filters.category:
+        query = query.where(Event.category == filters.category)
+    if filters.starts_from is not None:
+        query = query.where(Event.starts_at >= filters.starts_from)
+    if filters.starts_to is not None:
+        query = query.where(Event.starts_at <= filters.starts_to)
+    if filters.min_price is not None:
+        query = query.where(Event.ticket_price >= filters.min_price)
+    if filters.max_price is not None:
+        query = query.where(Event.ticket_price <= filters.max_price)
+
     total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
-    page = session.scalars(
-        query.order_by(Event.starts_at, Event.code).offset(offset).limit(limit)
-    ).all()
+    page = session.scalars(query.order_by(*_ORDERINGS[sort]).offset(offset).limit(limit)).all()
     return list(page), total
 
 
-def _upcoming(now: datetime) -> Select[Event]:
-    return select(Event).where(Event.deleted_at.is_(None), Event.starts_at > now)
+def _containing(term: str) -> str:
+    """An ILIKE pattern matching ``term`` anywhere, with its wildcards taken literally.
+
+    Without escaping, a search for "50%" would become %50%% and match "500 Club".
+    """
+    escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"

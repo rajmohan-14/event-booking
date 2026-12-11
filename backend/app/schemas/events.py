@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated
 
+from fastapi import Depends, Query
 from pydantic import (
     AwareDatetime,
     BaseModel,
@@ -16,6 +17,7 @@ from pydantic import (
 
 from app.models import Category, Event
 from app.models.event import CODE_PATTERN
+from app.repositories.events import EventFilters, SortOrder
 from app.services.event_service import EventDetails
 
 MAX_SEATS_PER_CHANGE = 100_000
@@ -120,3 +122,31 @@ class EventResponse(BaseModel):
             seats_available=event.seats_available,
             is_bookable=event.is_bookable(now),
         )
+
+
+def _search_filters(
+    name: Annotated[str | None, Query(max_length=200, description="part of the name")] = None,
+    venue: Annotated[str | None, Query(max_length=200, description="part of the venue")] = None,
+    category: Category | None = None,
+    date_from: Annotated[
+        AwareDatetime | None, Query(description="earliest start, inclusive, with offset")
+    ] = None,
+    date_to: Annotated[
+        AwareDatetime | None, Query(description="latest start, inclusive, with offset")
+    ] = None,
+    min_price: Annotated[Decimal | None, Query(ge=0)] = None,
+    max_price: Annotated[Decimal | None, Query(ge=0)] = None,
+) -> EventFilters:
+    return EventFilters(
+        name=name.strip() if name else None,
+        venue=venue.strip() if venue else None,
+        category=category.value if category else None,
+        starts_from=date_from,
+        starts_to=date_to,
+        min_price=min_price,
+        max_price=max_price,
+    )
+
+
+SearchFilters = Annotated[EventFilters, Depends(_search_filters)]
+SortQuery = Annotated[SortOrder, Query()]

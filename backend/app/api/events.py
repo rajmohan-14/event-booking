@@ -5,8 +5,9 @@ import uuid
 from fastapi import APIRouter, Response, status
 
 from app.api.deps import AdminUser, ClockDep, CurrentUser, EventServiceDep
+from app.repositories.events import SortOrder
 from app.schemas.common import Page, PageQuery
-from app.schemas.events import EventCreate, EventResponse, EventUpdate
+from app.schemas.events import EventCreate, EventResponse, EventUpdate, SearchFilters, SortQuery
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
@@ -17,6 +18,26 @@ def list_events(
 ) -> Page[EventResponse]:
     """Upcoming events, soonest first."""
     items, total = service.list_upcoming(offset=paging.offset, limit=paging.page_size)
+    now = clock.now()
+    return Page(
+        items=[EventResponse.of(event, now) for event in items],
+        page=paging.page,
+        page_size=paging.page_size,
+        total=total,
+    )
+
+
+@router.get("/search")
+def search_events(
+    user: CurrentUser,
+    service: EventServiceDep,
+    clock: ClockDep,
+    paging: PageQuery,
+    filters: SearchFilters,
+    sort: SortQuery = SortOrder.STARTS_AT,
+) -> Page[EventResponse]:
+    """Upcoming events matching every given filter (name, venue, category, dates, price)."""
+    items, total = service.search(filters, sort=sort, offset=paging.offset, limit=paging.page_size)
     now = clock.now()
     return Page(
         items=[EventResponse.of(event, now) for event in items],

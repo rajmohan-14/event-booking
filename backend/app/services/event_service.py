@@ -13,6 +13,7 @@ from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.db.errors import violated_constraint
 from app.models import Event
 from app.repositories import events
+from app.repositories.events import EventFilters, SortOrder
 
 UNIQUE_CODE_CONSTRAINT = "uq_events_code"
 
@@ -29,6 +30,20 @@ class EventAlreadyStartedError(ConflictError):
 
     def __init__(self) -> None:
         super().__init__("This event has already started.")
+
+
+class InvalidDateRangeError(UnprocessableError):
+    code = "INVALID_DATE_RANGE"
+
+    def __init__(self) -> None:
+        super().__init__("date_from must not be after date_to.")
+
+
+class InvalidPriceRangeError(UnprocessableError):
+    code = "INVALID_PRICE_RANGE"
+
+    def __init__(self) -> None:
+        super().__init__("min_price must not be above max_price.")
 
 
 class EventCodeTakenError(ConflictError):
@@ -83,8 +98,32 @@ class EventService:
         return event
 
     def list_upcoming(self, *, offset: int, limit: int) -> tuple[list[Event], int]:
-        return events.list_upcoming(
-            self._session, now=self._clock.now(), offset=offset, limit=limit
+        """Every upcoming event, soonest first: a search with no filters."""
+        return self.search(EventFilters(), sort=SortOrder.STARTS_AT, offset=offset, limit=limit)
+
+    def search(
+        self, filters: EventFilters, *, sort: SortOrder, offset: int, limit: int
+    ) -> tuple[list[Event], int]:
+        """Upcoming events matching every given filter."""
+        if (
+            filters.starts_from is not None
+            and filters.starts_to is not None
+            and filters.starts_from > filters.starts_to
+        ):
+            raise InvalidDateRangeError()
+        if (
+            filters.min_price is not None
+            and filters.max_price is not None
+            and filters.min_price > filters.max_price
+        ):
+            raise InvalidPriceRangeError()
+        return events.search_upcoming(
+            self._session,
+            now=self._clock.now(),
+            filters=filters,
+            sort=sort,
+            offset=offset,
+            limit=limit,
         )
 
     def update(self, event_id: uuid.UUID, details: EventDetails) -> Event:
