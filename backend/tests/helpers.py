@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models import User
 
-# The fixed "now" of API tests (see tests/api/conftest.py).
+# The fixed "now" of tests that use the `clock` fixture (see tests/conftest.py).
 NOW = datetime(2027, 1, 1, 12, 0, tzinfo=UTC)
 
 DEFAULT_PASSWORD = "correct horse battery"
