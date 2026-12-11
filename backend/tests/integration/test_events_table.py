@@ -24,12 +24,13 @@ VALID: dict[str, Any] = {
 
 
 def _insert_event(engine: Engine, **overrides: Any) -> uuid.UUID:
-    values = {**VALID, **overrides, "id": uuid.uuid4()}
+    event_id = uuid.uuid4()
+    values = {**VALID, **overrides, "id": event_id}
     columns = ", ".join(values)
     params = ", ".join(f":{name}" for name in values)
     with engine.begin() as connection:
         connection.execute(text(f"INSERT INTO events ({columns}) VALUES ({params})"), values)
-    return values["id"]
+    return event_id
 
 
 def test_a_valid_event_is_stored_with_timestamps(clean_db: Engine) -> None:
