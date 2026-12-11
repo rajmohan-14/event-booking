@@ -51,3 +51,21 @@ def test_secret_is_hidden_when_settings_are_printed() -> None:
     settings = _settings(environment="production", jwt_secret=STRONG_SECRET)
 
     assert STRONG_SECRET not in repr(settings)
+
+
+def test_session_cookies_are_secure_by_default() -> None:
+    assert _settings().cookie_secure is True
+
+
+def test_production_refuses_insecure_session_cookies(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Over plain HTTP the session cookie would be sent in clear text.
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+
+    with pytest.raises(ValidationError, match="COOKIE_SECURE"):
+        _settings(environment="production", jwt_secret=STRONG_SECRET)
+
+
+def test_development_may_turn_secure_cookies_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+
+    assert _settings(environment="development").cookie_secure is False
