@@ -63,3 +63,13 @@ def create_event(client: TestClient, headers: dict[str, str], **overrides: Any) 
     assert response.status_code == 201, response.text
     body: dict[str, Any] = response.json()
     return body
+
+
+def sign_in(client: TestClient, email: str, password: str = DEFAULT_PASSWORD) -> dict[str, str]:
+    """Log in through the API and return bearer headers.
+
+    Needed after moving a test clock forward by more than a token's 60-minute lifetime.
+    """
+    response = client.post("/api/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200, response.text
+    return bearer(response.json()["access_token"])

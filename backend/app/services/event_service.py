@@ -1,5 +1,6 @@
 """Event management (ADR-014, ADR-015, ADR-021)."""
 
+import uuid
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -8,12 +9,26 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
-from app.core.errors import ConflictError, UnprocessableError
+from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.db.errors import violated_constraint
 from app.models import Event
 from app.repositories import events
 
 UNIQUE_CODE_CONSTRAINT = "uq_events_code"
+
+
+class EventNotFoundError(NotFoundError):
+    code = "EVENT_NOT_FOUND"
+
+    def __init__(self) -> None:
+        super().__init__("No such event.")
+
+
+class EventAlreadyStartedError(ConflictError):
+    code = "EVENT_ALREADY_STARTED"
+
+    def __init__(self) -> None:
+        super().__init__("This event has already started.")
 
 
 class EventCodeTakenError(ConflictError):
@@ -58,6 +73,33 @@ class EventService:
         event = Event(**asdict(details), total_seats=seats, seats_available=seats)
         self._session.add(event)
         self._commit()
+        return event
+
+    def update(self, event_id: uuid.UUID, details: EventDetails) -> Event:
+        """Replace an event's editable fields. Seats are never changed here (ADR-015)."""
+        event = self._locked_upcoming_event(event_id)
+        details = _normalised(details)
+        self._require_future_start(details.starts_at)
+        other = events.get_by_code(self._session, details.code)
+        if other is not None and other.id != event.id:
+            raise EventCodeTakenError()
+
+        for field, value in asdict(details).items():
+            setattr(event, field, value)
+        self._commit()
+        return event
+
+    def _locked_upcoming_event(self, event_id: uuid.UUID) -> Event:
+        """Lock a non-deleted event that has not started, for the rest of the transaction.
+
+        The lock is the same one bookings take, so a change and a booking on one event
+        never interleave.
+        """
+        event = events.get_active(self._session, event_id, for_update=True)
+        if event is None:
+            raise EventNotFoundError()
+        if event.has_started(self._clock.now()):
+            raise EventAlreadyStartedError()
         return event
 
     def _require_future_start(self, starts_at: datetime) -> None:

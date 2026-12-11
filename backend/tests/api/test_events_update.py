@@ -8,20 +8,20 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.clock import FixedClock
-from tests.helpers import NOW, create_event, event_payload
+from tests.helpers import NOW, create_event, event_payload, sign_in
 
 
 def _update_body(**overrides: Any) -> dict[str, Any]:
+    """A valid PUT body (no seats), with any field overridden or added."""
     body = event_payload(
         name="Rock Night: Encore",
         venue="Jio World Garden, Mumbai",
         description="Moved to a bigger venue.",
         starts_at=(NOW + timedelta(days=45)).isoformat(),
         ticket_price="1999.00",
-        **overrides,
     )
     del body["seats_available"]
-    return body
+    return {**body, **overrides}
 
 
 @pytest.fixture
@@ -89,8 +89,9 @@ def test_an_event_that_has_started_cannot_be_edited(
     client: TestClient, admin_headers: dict[str, str], event: dict[str, Any], clock: FixedClock
 ) -> None:
     clock.advance(timedelta(days=31))  # the event started a day ago
+    fresh_admin = sign_in(client, "admin@example.com")  # the old token has expired too
 
-    response = _put(client, admin_headers, event["id"], _update_body())
+    response = _put(client, fresh_admin, event["id"], _update_body())
 
     assert response.status_code == 409
     assert response.json()["code"] == "EVENT_ALREADY_STARTED"

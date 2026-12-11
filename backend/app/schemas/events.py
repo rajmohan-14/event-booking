@@ -87,6 +87,10 @@ class EventCreate(EventFields):
     seats_available: SeatCount
 
 
+class EventUpdate(EventFields):
+    """PUT body: every editable field, and no seats (sending them is a 422)."""
+
+
 class EventResponse(BaseModel):
     id: uuid.UUID
     code: str
