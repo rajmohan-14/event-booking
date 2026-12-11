@@ -22,6 +22,7 @@ def _starting_in(delta: timedelta) -> str:
 
 
 def test_listing_requires_sign_in(client: TestClient) -> None:
+    client.cookies.clear()  # anonymous: no Authorization header and no session cookie
     # The spec lists event browsing under "Protected" (ADR-016).
     response = client.get(EVENTS)
 

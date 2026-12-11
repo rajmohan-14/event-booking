@@ -95,4 +95,5 @@ def test_bookings_are_paginated(
 
 
 def test_requires_sign_in(client: TestClient) -> None:
+    client.cookies.clear()  # anonymous: no Authorization header and no session cookie
     assert client.get(MINE).status_code == 401

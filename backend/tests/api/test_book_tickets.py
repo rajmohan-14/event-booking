@@ -185,6 +185,7 @@ def test_invalid_ticket_count_is_refused_and_nothing_changes(
 
 
 def test_booking_requires_sign_in(client: TestClient, event: dict[str, Any]) -> None:
+    client.cookies.clear()  # anonymous: no Authorization header and no session cookie
     assert client.post(f"/api/events/{event['id']}/book", json={"tickets": 1}).status_code == 401
 
 

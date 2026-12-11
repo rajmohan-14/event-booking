@@ -114,4 +114,5 @@ def test_customers_cannot_see_sales(client: TestClient) -> None:
 
 
 def test_requires_sign_in(client: TestClient) -> None:
+    client.cookies.clear()  # anonymous: no Authorization header and no session cookie
     assert client.get(ADMIN_EVENTS).status_code == 401

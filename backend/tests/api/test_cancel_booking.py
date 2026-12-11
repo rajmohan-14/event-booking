@@ -178,4 +178,5 @@ def test_malformed_booking_id_is_a_validation_error(
 
 
 def test_requires_sign_in(client: TestClient, booking: dict[str, Any]) -> None:
+    client.cookies.clear()  # anonymous: no Authorization header and no session cookie
     assert client.post(f"/api/bookings/{booking['id']}/cancel").status_code == 401

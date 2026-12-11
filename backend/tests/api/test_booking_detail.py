@@ -117,4 +117,5 @@ def test_me_is_still_the_bookings_list(
 
 
 def test_requires_sign_in(client: TestClient, booking: dict[str, Any]) -> None:
+    client.cookies.clear()  # anonymous: no Authorization header and no session cookie
     assert client.get(f"/api/bookings/{booking['id']}").status_code == 401
