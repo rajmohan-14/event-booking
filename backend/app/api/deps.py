@@ -11,6 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.api.cookies import cookie_names
+from app.api.csrf_protection import require_csrf
 from app.core.clock import Clock
 from app.core.config import Settings
 from app.core.errors import ForbiddenError, UnauthorizedError
@@ -78,26 +79,31 @@ def get_current_user(
 
     An Authorization header, if present, alone decides: a usable Bearer token or nothing.
     The session cookie is used only when there is no Authorization header at all, so a bad
-    header is never replaced by a good cookie.
+    header is never replaced by a good cookie. A cookie-authenticated POST, PUT, PATCH or
+    DELETE must also pass the CSRF check (403 CSRF_FAILED).
 
     No credentials, another scheme, or an empty token: NOT_AUTHENTICATED. A token that is
     invalid, expired, or names a user who no longer exists: INVALID_TOKEN.
     """
+    settings: Settings = request.app.state.settings
     if "authorization" in request.headers:
         # HTTPBearer gives None for a missing, malformed or non-Bearer header alike, so the
         # header's presence must be checked here, not inferred from `credentials`.
         if credentials is None:
             raise NotAuthenticatedError()
-        token = credentials.credentials
+        token, from_cookie = credentials.credentials, False
     else:
         # Only the active name: in secure mode an unprefixed cookie may have been planted.
-        settings: Settings = request.app.state.settings
         token = request.cookies.get(cookie_names(settings).access_token, "")
         if not token:
             raise NotAuthenticatedError()
+        from_cookie = True
     user = users.get_by_id(session, tokens.user_id_from(token))
     if user is None:
         raise InvalidTokenError()
+    if from_cookie:
+        # Authenticated first (an expired cookie is a 401), then: was it our own page?
+        require_csrf(request, token, settings)
     return user
 
 

@@ -37,12 +37,16 @@ class Settings(BaseSettings):
 
     # NoDecode: read the raw env string ("a,b") and split it ourselves, instead of JSON.
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+    # Origins besides our own that may send cookie-authenticated writes (ADR-023), e.g. the
+    # Vite dev server's proxy, http://localhost:5173. Comma-separated in the environment.
+    trusted_origins: Annotated[list[str], NoDecode] = []
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator("cors_origins", "trusted_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):
-            return [origin.strip() for origin in value.split(",") if origin.strip()]
+            # An origin never ends in "/", but a configured one easily might.
+            return [o.strip().rstrip("/") for o in value.split(",") if o.strip()]
         return value
 
     @field_validator("jwt_secret")

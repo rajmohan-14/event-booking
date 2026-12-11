@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Header, Query, Response, status
 
 from app.api.deps import BookingServiceDep, ClockDep, CurrentUser
-from app.api.docs import AUTH_ERRORS, problem_responses
+from app.api.docs import AUTH_ERRORS, WRITE_ERRORS, problem_responses
 from app.repositories.bookings import BookingView
 from app.schemas.bookings import BookingResponse, BookRequest
 from app.schemas.common import Page, PageQuery
@@ -43,7 +43,7 @@ IDEMPOTENCY_KEY_PATTERN = r"^[A-Za-z0-9._:-]{1,64}$"
             },
         },
         **problem_responses(
-            AUTH_ERRORS,
+            WRITE_ERRORS,
             EventNotFoundError,
             EventSoldOutError,
             InsufficientSeatsError,
@@ -119,7 +119,7 @@ def get_booking(
 @router.post(
     "/api/bookings/{booking_id}/cancel",
     responses=problem_responses(
-        AUTH_ERRORS,
+        WRITE_ERRORS,
         NotBookingOwnerError,
         BookingNotFoundError,
         BookingAlreadyCancelledError,
