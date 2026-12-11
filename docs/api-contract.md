@@ -59,22 +59,27 @@ Every error, including validation errors, 404s from unknown routes and unexpecte
 
 | Method | Path | Auth | Success | Error codes |
 |---|---|---|---|---|
-| `POST` | `/api/auth/register` | public | `201` `AuthResponse` | `422 VALIDATION_ERROR`, `409 EMAIL_ALREADY_REGISTERED` |
+| `POST` | `/api/auth/register` | public | `201` `AuthResponse` | `422 VALIDATION_ERROR`, `422 EMAIL_DOMAIN_RESERVED`, `409 EMAIL_ALREADY_REGISTERED` |
 | `POST` | `/api/auth/login` | public | `200` `AuthResponse` | `422`, `401 INVALID_CREDENTIALS` |
 | `GET` | `/api/auth/me` | user | `200` `User` | `401` |
 | `GET` | `/api/events` | user | `200` `Page<Event>` (upcoming only) | `401`, `422` |
 | `GET` | `/api/events/search` | user | `200` `Page<Event>` | `401`, `422` |
 | `GET` | `/api/events/{id}` | user | `200` `Event` | `401`, `404 EVENT_NOT_FOUND` |
-| `POST` | `/api/events` | admin | `201` `Event` | `401`, `403 ADMIN_REQUIRED`, `409 EVENT_CODE_TAKEN`, `422`, `422 EVENT_START_IN_PAST` |
+| `POST` | `/api/events` | admin | `201` `Event` | `401`, `403 ADMIN_REQUIRED`, `409 EVENT_CODE_TAKEN`, `422`, `422 EVENT_START_IN_PAST`, `422 EVENT_CODE_RESERVED` |
 | `PUT` | `/api/events/{id}` | admin | `200` `Event` | as above, plus `404` |
 | `DELETE` | `/api/events/{id}` | admin | `204` | `401`, `403`, `404` |
 | `POST` | `/api/events/{id}/add-seats` | admin | `200` `Event` | `401`, `403`, `404`, `409 EVENT_ALREADY_STARTED`, `422` |
 | `POST` | `/api/events/{id}/book` | user | `201` `Booking` (`200` on idempotent replay) | `401`, `404`, `409 EVENT_ALREADY_STARTED`, `409 EVENT_SOLD_OUT`, `409 INSUFFICIENT_SEATS`, `422`, `422 IDEMPOTENCY_KEY_REUSED` |
-| `GET` | `/api/bookings/me` | user | `200` `Page<Booking>` | `401`, `422` |
+| `GET` | `/api/bookings/me?view=upcoming\|past\|cancelled` | user | `200` `Page<Booking>` (no `view`: all, newest first) | `401`, `422` |
+| `GET` | `/api/bookings/{id}` | owner | `200` `Booking` | `401`, `403 NOT_BOOKING_OWNER`, `404 BOOKING_NOT_FOUND`, `422` |
 | `POST` | `/api/bookings/{id}/cancel` | owner | `200` `Booking` | `401`, `403 NOT_BOOKING_OWNER`, `404 BOOKING_NOT_FOUND`, `409 BOOKING_ALREADY_CANCELLED`, `409 EVENT_ALREADY_STARTED` |
 | `GET` | `/api/admin/events` | admin | `200` `Page<EventWithStats>` (includes past events) | `401`, `403`, `422` |
+| `GET` | `/api/admin/summary` | admin | `200` `AdminSummary` | `401`, `403` |
 | `GET` | `/health` | public | `200` liveness | — |
 | `GET` | `/health/ready` | public | `200` / `503` readiness (checks the database) | — |
+
+The generated OpenAPI document (`/openapi.json`) lists, for every operation, exactly the
+error statuses and codes it returns; `tests/api/test_openapi_errors.py` keeps it honest.
 
 ## Request bodies
 
@@ -131,6 +136,8 @@ User         = { id, email, full_name, role, created_at }
 Event        = { id, code, name, venue, category, description, starts_at, ticket_price,
                  total_seats, seats_available, is_bookable }
 EventWithStats = Event + { seats_sold, revenue, is_deleted }
+AdminSummary = { revenue, tickets_sold, confirmed_bookings, cancelled_bookings,
+                 upcoming_events, upcoming_capacity, upcoming_seats_available }
 Booking      = { id, event: { id, code, name, venue, category, starts_at }, tickets,
                  unit_price, total_price, status, booked_at, cancelled_at, can_cancel }
 Page<T>      = { items: T[], page, page_size, total }
