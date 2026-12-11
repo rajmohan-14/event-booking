@@ -1,0 +1,66 @@
+"""Booking endpoints."""
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Header, Response, status
+
+from app.api.deps import BookingServiceDep, ClockDep, CurrentUser
+from app.schemas.bookings import BookingResponse, BookRequest
+from app.schemas.common import Page, PageQuery
+
+router = APIRouter(tags=["bookings"])
+
+IDEMPOTENCY_KEY_PATTERN = r"^[A-Za-z0-9._:-]{1,64}$"
+
+
+@router.post("/api/events/{event_id}/book", status_code=status.HTTP_201_CREATED)
+def book_tickets(
+    event_id: uuid.UUID,
+    payload: BookRequest,
+    user: CurrentUser,
+    service: BookingServiceDep,
+    clock: ClockDep,
+    response: Response,
+    idempotency_key: Annotated[
+        str | None,
+        Header(
+            alias="Idempotency-Key",
+            pattern=IDEMPOTENCY_KEY_PATTERN,
+            description="Optional. Repeat it on retries to avoid booking twice.",
+        ),
+    ] = None,
+) -> BookingResponse:
+    """Book tickets for an upcoming event at its current price.
+
+    201 for a new booking; 200 with ``Idempotent-Replayed: true`` when the
+    Idempotency-Key matches an earlier identical request.
+    """
+    result = service.book(user, event_id, payload.tickets, idempotency_key)
+    if result.replayed:
+        response.status_code = status.HTTP_200_OK
+        response.headers["Idempotent-Replayed"] = "true"
+    return BookingResponse.of(result.booking, clock.now())
+
+
+@router.get("/api/bookings/me")
+def my_bookings(
+    user: CurrentUser, service: BookingServiceDep, clock: ClockDep, paging: PageQuery
+) -> Page[BookingResponse]:
+    """The signed-in user's bookings, newest first, including cancelled ones."""
+    items, total = service.list_mine(user, offset=paging.offset, limit=paging.page_size)
+    now = clock.now()
+    return Page(
+        items=[BookingResponse.of(booking, now) for booking in items],
+        page=paging.page,
+        page_size=paging.page_size,
+        total=total,
+    )
+
+
+@router.post("/api/bookings/{booking_id}/cancel")
+def cancel_booking(
+    booking_id: uuid.UUID, user: CurrentUser, service: BookingServiceDep, clock: ClockDep
+) -> BookingResponse:
+    """Cancel your own booking before the event starts; its seats become available again."""
+    return BookingResponse.of(service.cancel(user, booking_id), clock.now())
