@@ -38,7 +38,8 @@ class EventCodeReservedError(UnprocessableError):
 
     def __init__(self) -> None:
         super().__init__(
-            f"Event codes starting with {DEMO_EVENT_CODE_PREFIX} are reserved for demo events."
+            f"Event codes starting with {DEMO_EVENT_CODE_PREFIX} are reserved for demo events, "
+            f"and demo events keep a {DEMO_EVENT_CODE_PREFIX} code."
         )
 
 
@@ -150,8 +151,9 @@ class EventService:
         """Replace an event's editable fields. Seats are never changed here (ADR-015)."""
         event = self._locked_upcoming_event(event_id)
         details = _normalised(details)
-        if is_demo_event_code(details.code) and details.code != event.code:
-            # A seeded demo event keeps its own code; nothing else may move into the prefix.
+        if is_demo_event_code(details.code) != is_demo_event_code(event.code):
+            # A code never crosses the namespace boundary (ADR-024): a real event cannot move
+            # into DEMO-, and a demo event cannot leave it, or the reset would no longer see it.
             raise EventCodeReservedError()
         self._require_future_start(details.starts_at)
         other = events.get_by_code(self._session, details.code)
