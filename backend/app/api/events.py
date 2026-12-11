@@ -7,7 +7,14 @@ from fastapi import APIRouter, Response, status
 from app.api.deps import AdminUser, ClockDep, CurrentUser, EventServiceDep
 from app.repositories.events import SortOrder
 from app.schemas.common import Page, PageQuery
-from app.schemas.events import EventCreate, EventResponse, EventUpdate, SearchFilters, SortQuery
+from app.schemas.events import (
+    AddSeatsRequest,
+    EventCreate,
+    EventResponse,
+    EventUpdate,
+    SearchFilters,
+    SortQuery,
+)
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
@@ -86,3 +93,15 @@ def delete_event(event_id: uuid.UUID, admin: AdminUser, service: EventServiceDep
     """
     service.delete(event_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{event_id}/add-seats")
+def add_seats(
+    event_id: uuid.UUID,
+    payload: AddSeatsRequest,
+    admin: AdminUser,
+    service: EventServiceDep,
+    clock: ClockDep,
+) -> EventResponse:
+    """Add seats to an upcoming event (admin only)."""
+    return EventResponse.of(service.add_seats(event_id, payload.seats), clock.now())

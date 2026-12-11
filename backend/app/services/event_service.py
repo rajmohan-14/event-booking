@@ -150,6 +150,18 @@ class EventService:
         event.deleted_at = self._clock.now()
         self._session.commit()
 
+    def add_seats(self, event_id: uuid.UUID, seats: int) -> Event:
+        """Add seats to an upcoming event; all of them become available.
+
+        The row lock makes concurrent additions queue: each one reads the total left by the
+        previous one, so no addition is lost (tests/concurrency/test_add_seats_race.py).
+        """
+        event = self._locked_upcoming_event(event_id)
+        event.total_seats += seats
+        event.seats_available += seats
+        self._session.commit()
+        return event
+
     def _locked_upcoming_event(self, event_id: uuid.UUID) -> Event:
         """Lock a non-deleted event that has not started, for the rest of the transaction.
 

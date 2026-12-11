@@ -93,6 +93,12 @@ class EventUpdate(EventFields):
     """PUT body: every editable field, and no seats (sending them is a 422)."""
 
 
+class AddSeatsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    seats: SeatCount
+
+
 class EventResponse(BaseModel):
     id: uuid.UUID
     code: str
