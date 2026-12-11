@@ -309,3 +309,31 @@ The four product decisions below were proposed as defaults and accepted by Raj M
 - Listing order is `starts_at`, then `code`, so pages are stable when two events start at
   the same time.
 - Name and venue search escape `%` and `_`, so they match literally.
+
+## ADR-022: Booking rules
+
+Decided by Raj Mohan on 2026-12-11, with his reasons.
+
+| Decision | Choice | Reason (Raj's) |
+|---|---|---|
+| Maximum tickets per booking | No cap beyond "not more than the seats available" | Follow the exact assignment requirement. |
+| Double-click / retry protection | Optional `Idempotency-Key` header | Prevent duplicate bookings without breaking ordinary API requests. |
+| Admin deletes an event | Existing bookings stay valid | Preserve booking history and allow cancellation before the event starts. |
+| Cancelling someone else's booking | `403 NOT_BOOKING_OWNER` | Clear authorization failure; appropriate for this assessment. |
+
+### Consequences and supporting rules
+
+- **Error codes:** `EVENT_SOLD_OUT` when no seats remain, `INSUFFICIENT_SEATS` when some do
+  but fewer than requested (the message says how many), `EVENT_ALREADY_STARTED` at or after
+  the start time. Seats never change when a booking is refused.
+- **Idempotency:** the key is 1-64 characters of `A-Z a-z 0-9 . _ : -`, scoped to the user.
+  A repeat with the same key and the same event and ticket count returns the original
+  booking with `200` and `Idempotent-Replayed: true`; the same key with a different request
+  is `422 IDEMPOTENCY_KEY_REUSED`.
+- **Deleted events:** cannot be booked (404), but their existing bookings can still be
+  cancelled until the event's start time, which returns the seats to the hidden event.
+- **Owner check comes first:** a non-owner learns nothing about the booking's state (they
+  never see "already cancelled" for someone else's booking).
+- **Total price column** is `NUMERIC(18,2)`: with no per-booking cap, a large booking at the
+  maximum ticket price must still fit.
+- **Lock order** for every flow that locks both rows: event, then booking (ADR-006).
