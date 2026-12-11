@@ -10,12 +10,14 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.clock import Clock
 from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.tokens import InvalidTokenError, TokenService
 from app.db.session import get_db
 from app.models import User
 from app.repositories import users
 from app.services.auth_service import AuthService
+from app.services.event_service import EventService
 
 DbSession = Annotated[Session, Depends(get_db)]
 
@@ -26,6 +28,14 @@ def get_token_service(request: Request) -> TokenService:
 
 
 TokenServiceDep = Annotated[TokenService, Depends(get_token_service)]
+
+
+def get_clock(request: Request) -> Clock:
+    clock: Clock = request.app.state.clock
+    return clock
+
+
+ClockDep = Annotated[Clock, Depends(get_clock)]
 
 
 def get_auth_service(session: DbSession, tokens: TokenServiceDep) -> AuthService:
@@ -83,3 +93,10 @@ def require_admin(user: CurrentUser) -> User:
 
 
 AdminUser = Annotated[User, Depends(require_admin)]
+
+
+def get_event_service(session: DbSession, clock: ClockDep) -> EventService:
+    return EventService(session, clock)
+
+
+EventServiceDep = Annotated[EventService, Depends(get_event_service)]
