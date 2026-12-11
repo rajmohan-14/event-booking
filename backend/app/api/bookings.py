@@ -68,6 +68,15 @@ def my_bookings(
     )
 
 
+# Declared after /api/bookings/me: "me" must reach the list, not be parsed as a booking id.
+@router.get("/api/bookings/{booking_id}")
+def get_booking(
+    booking_id: uuid.UUID, user: CurrentUser, service: BookingServiceDep, clock: ClockDep
+) -> BookingResponse:
+    """One of your own bookings (the digital ticket)."""
+    return BookingResponse.of(service.get_mine(user, booking_id), clock.now())
+
+
 @router.post("/api/bookings/{booking_id}/cancel")
 def cancel_booking(
     booking_id: uuid.UUID, user: CurrentUser, service: BookingServiceDep, clock: ClockDep

@@ -174,6 +174,15 @@ class BookingService:
         self._session.commit()
         return locked
 
+    def get_mine(self, user: User, booking_id: uuid.UUID) -> Booking:
+        """One of the user's own bookings (404 if unknown, 403 if someone else's)."""
+        booking = bookings.get(self._session, booking_id)
+        if booking is None:
+            raise BookingNotFoundError()
+        if booking.user_id != user.id:
+            raise NotBookingOwnerError()
+        return booking
+
     def list_mine(
         self, user: User, *, view: BookingView | None, offset: int, limit: int
     ) -> tuple[list[Booking], int]:
