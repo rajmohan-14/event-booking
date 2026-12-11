@@ -68,9 +68,12 @@ def test_unknown_email_still_costs_a_password_check(
     # Without this, "no such user" answers much faster than "wrong password", and response
     # times would reveal which emails are registered.
     calls: list[str] = []
-    monkeypatch.setattr(
-        auth_service, "simulate_password_check", lambda password: calls.append(password) or False
-    )
+
+    def record_and_fail(password: str) -> bool:
+        calls.append(password)
+        return False
+
+    monkeypatch.setattr(auth_service, "simulate_password_check", record_and_fail)
 
     client.post(LOGIN, json={"email": "nobody@example.com", "password": "some password"})
 

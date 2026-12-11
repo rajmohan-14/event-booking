@@ -40,7 +40,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="session")
 def settings() -> Settings:
-    return Settings(environment="test", database_url=TEST_DATABASE_URL, _env_file=None)  # type: ignore[call-arg]
+    return Settings(environment="test", database_url=TEST_DATABASE_URL, _env_file=None)
 
 
 @pytest.fixture(scope="session")

@@ -38,8 +38,8 @@ def _insert_booking(
     engine: Engine, owner_and_event: tuple[uuid.UUID, uuid.UUID], **overrides: Any
 ) -> uuid.UUID:
     user_id, event_id = owner_and_event
+    booking_id = uuid.uuid4()
     values: dict[str, Any] = {
-        "id": uuid.uuid4(),
         "user_id": user_id,
         "event_id": event_id,
         "tickets": 3,
@@ -47,12 +47,13 @@ def _insert_booking(
         "total_price": "59.97",
         "status": "confirmed",
         **overrides,
+        "id": booking_id,  # last, as in the events helper: the id returned is the id inserted
     }
     columns = ", ".join(values)
     params = ", ".join(f":{name}" for name in values)
     with engine.begin() as connection:
         connection.execute(text(f"INSERT INTO bookings ({columns}) VALUES ({params})"), values)
-    return values["id"]
+    return booking_id
 
 
 def test_a_valid_booking_is_stored_with_its_creation_time(

@@ -4,6 +4,8 @@ The password comes from the ADMIN_PASSWORD environment variable or an interactiv
 never a command-line argument, which would be saved in shell history.
 """
 
+import getpass
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -54,7 +56,7 @@ def test_prompts_for_the_password_twice_when_not_in_the_environment(
 ) -> None:
     monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
     answers = iter([ADMIN_PASSWORD, ADMIN_PASSWORD])
-    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": next(answers))
+    monkeypatch.setattr(getpass, "getpass", lambda prompt="": next(answers))
 
     assert _run(settings, "--email", "admin@example.com", "--name", "Site Admin") == 0
     assert _user(db_session, "admin@example.com") is not None
@@ -68,7 +70,7 @@ def test_mismatched_prompt_answers_create_nothing(
 ) -> None:
     monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
     answers = iter([ADMIN_PASSWORD, "something else entirely"])
-    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": next(answers))
+    monkeypatch.setattr(getpass, "getpass", lambda prompt="": next(answers))
 
     assert _run(settings, "--email", "admin@example.com", "--name", "Site Admin") == 1
     assert "do not match" in capsys.readouterr().err

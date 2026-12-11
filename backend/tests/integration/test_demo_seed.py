@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
@@ -96,7 +97,9 @@ def test_the_demo_has_accounts_events_and_a_booking_history(clean_db: Engine) ->
         events = connection.execute(
             text("SELECT code, category, starts_at, ticket_price, seats_available FROM events")
         ).all()
-        roles = dict(connection.execute(text("SELECT email, role FROM users")).all())
+        roles: dict[str, str] = dict(
+            connection.execute(text("SELECT email, role FROM users")).all()
+        )
         evaluator_bookings = connection.execute(
             text(
                 "SELECT b.status, e.starts_at FROM bookings b "
@@ -299,8 +302,10 @@ def test_the_command_reports_a_blocked_reset_without_a_traceback(
 
 @pytest.fixture
 def production(settings: Settings) -> Settings:
+    # model_copy does not validate, so the secret must already be a SecretStr, as validation
+    # would have made it.
     return settings.model_copy(
-        update={"environment": "production", "jwt_secret": "x" * 48}  # type: ignore[dict-item]
+        update={"environment": "production", "jwt_secret": SecretStr("x" * 48)}
     )
 
 

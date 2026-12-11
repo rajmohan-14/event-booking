@@ -1,5 +1,7 @@
 """Configuration safety rules for the JWT secret (ADR-020)."""
 
+from typing import Literal, TypedDict, Unpack
+
 import pytest
 from pydantic import ValidationError
 
@@ -8,8 +10,15 @@ from app.core.config import Settings
 STRONG_SECRET = "a-production-secret-that-is-long-enough-1234"
 
 
-def _settings(**values: object) -> Settings:
-    return Settings(_env_file=None, **values)  # type: ignore[call-arg]
+class _Overrides(TypedDict, total=False):
+    """The settings these tests set. Anything not given is read as the app would read it."""
+
+    environment: Literal["development", "test", "production"]
+    jwt_secret: str
+
+
+def _settings(**values: Unpack[_Overrides]) -> Settings:
+    return Settings(_env_file=None, **values)
 
 
 def test_access_tokens_last_sixty_minutes_by_default() -> None:

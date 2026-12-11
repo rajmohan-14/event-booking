@@ -106,7 +106,7 @@ def test_pages_split_the_listing(
     [{"page": 0}, {"page_size": 0}, {"page_size": 101}, {"page": "first"}],
 )
 def test_invalid_pagination_is_rejected(
-    client: TestClient, customer_headers: dict[str, str], params: dict[str, object]
+    client: TestClient, customer_headers: dict[str, str], params: dict[str, int | str]
 ) -> None:
     response = client.get(EVENTS, params=params, headers=customer_headers)
 
