@@ -13,7 +13,7 @@ from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.db.errors import violated_constraint
 from app.models import Event
 from app.repositories import events
-from app.repositories.events import EventFilters, SortOrder
+from app.repositories.events import EventFilters, EventSales, SortOrder
 
 UNIQUE_CODE_CONSTRAINT = "uq_events_code"
 
@@ -125,6 +125,10 @@ class EventService:
             offset=offset,
             limit=limit,
         )
+
+    def list_with_sales(self, *, offset: int, limit: int) -> tuple[list[EventSales], int]:
+        """For admins: every event, including past and deleted ones, with its sales."""
+        return events.list_with_sales(self._session, offset=offset, limit=limit)
 
     def update(self, event_id: uuid.UUID, details: EventDetails) -> Event:
         """Replace an event's editable fields. Seats are never changed here (ADR-015)."""

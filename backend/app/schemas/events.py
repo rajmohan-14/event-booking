@@ -17,7 +17,7 @@ from pydantic import (
 
 from app.models import Category, Event
 from app.models.event import CODE_PATTERN
-from app.repositories.events import EventFilters, SortOrder
+from app.repositories.events import EventFilters, EventSales, SortOrder
 from app.services.event_service import EventDetails
 
 MAX_SEATS_PER_CHANGE = 100_000
@@ -127,6 +127,21 @@ class EventResponse(BaseModel):
             total_seats=event.total_seats,
             seats_available=event.seats_available,
             is_bookable=event.is_bookable(now),
+        )
+
+
+class EventWithSales(EventResponse):
+    seats_sold: int
+    revenue: Decimal
+    is_deleted: bool
+
+    @classmethod
+    def of_sales(cls, sales: EventSales, now: datetime) -> "EventWithSales":
+        return cls(
+            **EventResponse.of(sales.event, now).model_dump(),
+            seats_sold=sales.seats_sold,
+            revenue=sales.revenue.quantize(CENT),
+            is_deleted=sales.event.deleted_at is not None,
         )
 
 

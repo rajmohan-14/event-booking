@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
-from app.models import Event
+from app.models import Booking, BookingStatus, Event
 
 
 def get_by_code(session: Session, code: str) -> Event | None:
@@ -107,3 +107,39 @@ def _containing(term: str) -> str:
     """
     escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return f"%{escaped}%"
+
+
+@dataclass(frozen=True)
+class EventSales:
+    event: Event
+    seats_sold: int
+    revenue: Decimal
+
+
+def list_with_sales(session: Session, *, offset: int, limit: int) -> tuple[list[EventSales], int]:
+    """Every event (past and deleted included), latest-starting first, with the tickets and
+    revenue of its confirmed bookings. One query: sales are summed per event in a subquery
+    (served by the (event_id, status) index) and joined to the events.
+    """
+    sales = (
+        select(
+            Booking.event_id,
+            func.sum(Booking.tickets).label("seats_sold"),
+            func.sum(Booking.total_price).label("revenue"),
+        )
+        .where(Booking.status == BookingStatus.CONFIRMED.value)
+        .group_by(Booking.event_id)
+        .subquery()
+    )
+    query = (
+        select(
+            Event,
+            func.coalesce(sales.c.seats_sold, 0),
+            func.coalesce(sales.c.revenue, 0),
+        )
+        .outerjoin(sales, sales.c.event_id == Event.id)
+        .order_by(Event.starts_at.desc(), Event.code)
+    )
+    total = session.scalar(select(func.count()).select_from(Event)) or 0
+    rows = session.execute(query.offset(offset).limit(limit)).all()
+    return [EventSales(event, int(sold), Decimal(revenue)) for event, sold, revenue in rows], total
