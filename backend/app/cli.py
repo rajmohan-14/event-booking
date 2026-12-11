@@ -20,7 +20,11 @@ from app.core.config import Settings, get_settings
 from app.core.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from app.db.session import build_engine
 from app.models import Role
-from app.services.auth_service import EmailAlreadyRegisteredError, create_user
+from app.services.auth_service import (
+    EmailAlreadyRegisteredError,
+    EmailDomainReservedError,
+    create_user,
+)
 
 
 class CommandError(Exception):
@@ -80,6 +84,8 @@ def _create_admin(settings: Settings, *, email: str, name: str, password: str) -
     try:
         with Session(engine) as session:
             create_user(session, email=email, password=password, full_name=name, role=Role.ADMIN)
+    except EmailDomainReservedError as exc:
+        raise CommandError(f"the domain of {email} is reserved for demo accounts") from exc
     except EmailAlreadyRegisteredError as exc:
         # Promoting an existing account is a different, deliberate action; never do it here.
         raise CommandError(f"an account with {email} already exists") from exc

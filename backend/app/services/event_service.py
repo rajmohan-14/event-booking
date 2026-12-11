@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
+from app.core.demo import DEMO_EVENT_CODE_PREFIX, is_demo_event_code
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.db.errors import violated_constraint
 from app.models import Event
@@ -30,6 +31,15 @@ class EventAlreadyStartedError(ConflictError):
 
     def __init__(self) -> None:
         super().__init__("This event has already started.")
+
+
+class EventCodeReservedError(UnprocessableError):
+    code = "EVENT_CODE_RESERVED"
+
+    def __init__(self) -> None:
+        super().__init__(
+            f"Event codes starting with {DEMO_EVENT_CODE_PREFIX} are reserved for demo events."
+        )
 
 
 class InvalidDateRangeError(UnprocessableError):
@@ -81,6 +91,8 @@ class EventService:
     def create(self, details: EventDetails, *, seats: int) -> Event:
         """Create an event with ``seats`` seats, all available."""
         details = _normalised(details)
+        if is_demo_event_code(details.code):
+            raise EventCodeReservedError()  # only the demo seed creates these
         self._require_future_start(details.starts_at)
         if events.get_by_code(self._session, details.code) is not None:
             raise EventCodeTakenError()
@@ -138,6 +150,9 @@ class EventService:
         """Replace an event's editable fields. Seats are never changed here (ADR-015)."""
         event = self._locked_upcoming_event(event_id)
         details = _normalised(details)
+        if is_demo_event_code(details.code) and details.code != event.code:
+            # A seeded demo event keeps its own code; nothing else may move into the prefix.
+            raise EventCodeReservedError()
         self._require_future_start(details.starts_at)
         other = events.get_by_code(self._session, details.code)
         if other is not None and other.id != event.id:

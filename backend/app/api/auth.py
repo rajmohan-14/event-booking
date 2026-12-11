@@ -5,7 +5,11 @@ from fastapi import APIRouter, status
 from app.api.deps import AuthServiceDep, CurrentUser
 from app.api.docs import AUTH_ERRORS, problem_responses
 from app.schemas.auth import AuthResponse, LoginRequest, RegisterRequest, UserResponse
-from app.services.auth_service import EmailAlreadyRegisteredError, InvalidCredentialsError
+from app.services.auth_service import (
+    EmailAlreadyRegisteredError,
+    EmailDomainReservedError,
+    InvalidCredentialsError,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -13,7 +17,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 @router.post(
     "/register",
     status_code=status.HTTP_201_CREATED,
-    responses=problem_responses(EmailAlreadyRegisteredError),
+    responses=problem_responses(EmailAlreadyRegisteredError, EmailDomainReservedError),
 )
 def register(payload: RegisterRequest, auth: AuthServiceDep) -> AuthResponse:
     """Create a customer account and return an access token for it."""

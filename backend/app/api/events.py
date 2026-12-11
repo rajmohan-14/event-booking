@@ -18,6 +18,7 @@ from app.schemas.events import (
 )
 from app.services.event_service import (
     EventAlreadyStartedError,
+    EventCodeReservedError,
     EventCodeTakenError,
     EventNotFoundError,
     EventStartInPastError,
@@ -79,7 +80,9 @@ def get_event(
 @router.post(
     "",
     status_code=status.HTTP_201_CREATED,
-    responses=problem_responses(ADMIN_ERRORS, EventCodeTakenError, EventStartInPastError),
+    responses=problem_responses(
+        ADMIN_ERRORS, EventCodeTakenError, EventStartInPastError, EventCodeReservedError
+    ),
 )
 def create_event(
     payload: EventCreate, admin: AdminUser, service: EventServiceDep, clock: ClockDep
@@ -97,6 +100,7 @@ def create_event(
         EventCodeTakenError,
         EventAlreadyStartedError,
         EventStartInPastError,
+        EventCodeReservedError,
     ),
 )
 def update_event(
