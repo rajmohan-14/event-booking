@@ -11,6 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
+from app.core.config import Settings
 from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.tokens import InvalidTokenError, TokenService
 from app.db.session import get_db
@@ -21,6 +22,14 @@ from app.services.booking_service import BookingService
 from app.services.event_service import EventService
 
 DbSession = Annotated[Session, Depends(get_db)]
+
+
+def get_settings_dep(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+SettingsDep = Annotated[Settings, Depends(get_settings_dep)]
 
 
 def get_token_service(request: Request) -> TokenService:

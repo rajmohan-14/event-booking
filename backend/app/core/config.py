@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     # HS256 signing key (ADR-020). SecretStr keeps it out of logs and reprs.
     jwt_secret: SecretStr = SecretStr(DEVELOPMENT_JWT_SECRET)
     access_token_ttl_minutes: int = 60
+    # Session cookies are Secure (HTTPS only) unless turned off for local plain-HTTP
+    # development (ADR-023). Production refuses to turn it off.
+    cookie_secure: bool = True
 
     # NoDecode: read the raw env string ("a,b") and split it ourselves, instead of JSON.
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
@@ -59,6 +62,12 @@ class Settings(BaseSettings):
                 "JWT_SECRET must be set to a real secret in production "
                 "(e.g. `python -c 'import secrets; print(secrets.token_urlsafe(48))'`)"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _secure_cookies_in_production(self) -> Self:
+        if self.environment == "production" and not self.cookie_secure:
+            raise ValueError("COOKIE_SECURE cannot be false in production")
         return self
 
 
