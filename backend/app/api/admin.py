@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.deps import AdminUser, ClockDep, EventServiceDep
+from app.schemas.admin import AdminSummary
 from app.schemas.common import Page, PageQuery
 from app.schemas.events import EventWithSales
 
@@ -24,3 +25,11 @@ def events_with_sales(
         page_size=paging.page_size,
         total=total,
     )
+
+
+@router.get("/summary")
+def summary(admin: AdminUser, service: EventServiceDep) -> AdminSummary:
+    """Headline figures across every event: revenue and tickets from confirmed bookings
+    (deleted events included), booking counts, and the capacity of live upcoming events.
+    """
+    return AdminSummary.of(service.summary())

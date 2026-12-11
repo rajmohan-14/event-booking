@@ -12,7 +12,7 @@ from app.core.clock import Clock
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.db.errors import violated_constraint
 from app.models import Event
-from app.repositories import events
+from app.repositories import events, stats
 from app.repositories.events import EventFilters, EventSales, SortOrder
 
 UNIQUE_CODE_CONSTRAINT = "uq_events_code"
@@ -125,6 +125,10 @@ class EventService:
             offset=offset,
             limit=limit,
         )
+
+    def summary(self) -> stats.Summary:
+        """For admins: totals across every event, as of the injected clock's now."""
+        return stats.summary(self._session, now=self._clock.now())
 
     def list_with_sales(self, *, offset: int, limit: int) -> tuple[list[EventSales], int]:
         """For admins: every event, including past and deleted ones, with its sales."""
