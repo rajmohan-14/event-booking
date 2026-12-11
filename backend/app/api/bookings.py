@@ -28,14 +28,29 @@ IDEMPOTENCY_KEY_PATTERN = r"^[A-Za-z0-9._:-]{1,64}$"
 @router.post(
     "/api/events/{event_id}/book",
     status_code=status.HTTP_201_CREATED,
-    responses=problem_responses(
-        AUTH_ERRORS,
-        EventNotFoundError,
-        EventSoldOutError,
-        InsufficientSeatsError,
-        EventAlreadyStartedError,
-        IdempotencyKeyReusedError,
-    ),
+    responses={
+        200: {
+            "description": (
+                "Idempotent replay: this Idempotency-Key already produced a booking for the "
+                "same request, which is returned unchanged with Idempotent-Replayed: true"
+            ),
+            "model": BookingResponse,
+            "headers": {
+                "Idempotent-Replayed": {
+                    "description": "Always 'true' on a replay",
+                    "schema": {"type": "string"},
+                }
+            },
+        },
+        **problem_responses(
+            AUTH_ERRORS,
+            EventNotFoundError,
+            EventSoldOutError,
+            InsufficientSeatsError,
+            EventAlreadyStartedError,
+            IdempotencyKeyReusedError,
+        ),
+    },
 )
 def book_tickets(
     event_id: uuid.UUID,
