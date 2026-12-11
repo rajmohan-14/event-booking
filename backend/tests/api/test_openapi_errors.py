@@ -144,3 +144,15 @@ def test_fastapis_default_validation_schema_is_not_advertised(spec: dict[str, An
 
 def test_readiness_documents_its_503(spec: dict[str, Any]) -> None:
     assert "503" in spec["paths"]["/health/ready"]["get"]["responses"]
+
+
+def test_booking_documents_its_idempotent_replay(spec: dict[str, Any]) -> None:
+    # A repeated request with the same Idempotency-Key answers 200 with the original booking
+    # (tests/api/test_booking_idempotency.py) - a real response, so it is documented too.
+    responses = spec["paths"]["/api/events/{event_id}/book"]["post"]["responses"]
+
+    assert "Idempotent-Replayed" in responses["200"]["description"]
+    assert responses["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/BookingResponse"
+    }
+    assert "Idempotent-Replayed" in responses["200"]["headers"]
