@@ -6,16 +6,37 @@ from typing import Annotated
 from fastapi import APIRouter, Header, Query, Response, status
 
 from app.api.deps import BookingServiceDep, ClockDep, CurrentUser
+from app.api.docs import AUTH_ERRORS, problem_responses
 from app.repositories.bookings import BookingView
 from app.schemas.bookings import BookingResponse, BookRequest
 from app.schemas.common import Page, PageQuery
+from app.services.booking_service import (
+    BookingAlreadyCancelledError,
+    BookingNotFoundError,
+    EventSoldOutError,
+    IdempotencyKeyReusedError,
+    InsufficientSeatsError,
+    NotBookingOwnerError,
+)
+from app.services.event_service import EventAlreadyStartedError, EventNotFoundError
 
 router = APIRouter(tags=["bookings"])
 
 IDEMPOTENCY_KEY_PATTERN = r"^[A-Za-z0-9._:-]{1,64}$"
 
 
-@router.post("/api/events/{event_id}/book", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/api/events/{event_id}/book",
+    status_code=status.HTTP_201_CREATED,
+    responses=problem_responses(
+        AUTH_ERRORS,
+        EventNotFoundError,
+        EventSoldOutError,
+        InsufficientSeatsError,
+        EventAlreadyStartedError,
+        IdempotencyKeyReusedError,
+    ),
+)
 def book_tickets(
     event_id: uuid.UUID,
     payload: BookRequest,
@@ -44,7 +65,7 @@ def book_tickets(
     return BookingResponse.of(result.booking, clock.now())
 
 
-@router.get("/api/bookings/me")
+@router.get("/api/bookings/me", responses=problem_responses(AUTH_ERRORS))
 def my_bookings(
     user: CurrentUser,
     service: BookingServiceDep,
@@ -69,7 +90,10 @@ def my_bookings(
 
 
 # Declared after /api/bookings/me: "me" must reach the list, not be parsed as a booking id.
-@router.get("/api/bookings/{booking_id}")
+@router.get(
+    "/api/bookings/{booking_id}",
+    responses=problem_responses(AUTH_ERRORS, NotBookingOwnerError, BookingNotFoundError),
+)
 def get_booking(
     booking_id: uuid.UUID, user: CurrentUser, service: BookingServiceDep, clock: ClockDep
 ) -> BookingResponse:
@@ -77,7 +101,16 @@ def get_booking(
     return BookingResponse.of(service.get_mine(user, booking_id), clock.now())
 
 
-@router.post("/api/bookings/{booking_id}/cancel")
+@router.post(
+    "/api/bookings/{booking_id}/cancel",
+    responses=problem_responses(
+        AUTH_ERRORS,
+        NotBookingOwnerError,
+        BookingNotFoundError,
+        BookingAlreadyCancelledError,
+        EventAlreadyStartedError,
+    ),
+)
 def cancel_booking(
     booking_id: uuid.UUID, user: CurrentUser, service: BookingServiceDep, clock: ClockDep
 ) -> BookingResponse:

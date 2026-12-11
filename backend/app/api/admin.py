@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.deps import AdminUser, ClockDep, EventServiceDep
+from app.api.docs import ADMIN_ERRORS, problem_responses
 from app.schemas.admin import AdminSummary
 from app.schemas.common import Page, PageQuery
 from app.schemas.events import EventWithSales
@@ -10,7 +11,7 @@ from app.schemas.events import EventWithSales
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
-@router.get("/events")
+@router.get("/events", responses=problem_responses(ADMIN_ERRORS))
 def events_with_sales(
     admin: AdminUser, service: EventServiceDep, clock: ClockDep, paging: PageQuery
 ) -> Page[EventWithSales]:
@@ -27,7 +28,7 @@ def events_with_sales(
     )
 
 
-@router.get("/summary")
+@router.get("/summary", responses=problem_responses(ADMIN_ERRORS, validation=False))
 def summary(admin: AdminUser, service: EventServiceDep) -> AdminSummary:
     """Headline figures across every event: revenue and tickets from confirmed bookings
     (deleted events included), booking counts, and the capacity of live upcoming events.
