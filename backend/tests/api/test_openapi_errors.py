@@ -24,10 +24,15 @@ VALIDATION = {"VALIDATION_ERROR"}
 
 EXPECTED: dict[tuple[str, str], dict[int, set[str]]] = {
     ("post", "/api/auth/register"): {
+        403: {"CSRF_FAILED"},  # a foreign Origin (login CSRF)
         409: {"EMAIL_ALREADY_REGISTERED"},
         422: VALIDATION | {"EMAIL_DOMAIN_RESERVED"},
     },
-    ("post", "/api/auth/login"): {401: {"INVALID_CREDENTIALS"}, 422: VALIDATION},
+    ("post", "/api/auth/login"): {
+        401: {"INVALID_CREDENTIALS"},
+        403: {"CSRF_FAILED"},
+        422: VALIDATION,
+    },
     ("get", "/api/auth/me"): AUTH,
     ("get", "/api/auth/cookie-names"): {},  # public, no input: nothing to fail
     ("get", "/api/events"): {**AUTH, 422: VALIDATION},
