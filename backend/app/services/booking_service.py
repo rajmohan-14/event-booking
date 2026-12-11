@@ -35,8 +35,14 @@ class BookingService:
         """Book ``tickets`` seats for ``user``, at the event's current price.
 
         Refusals (not found, started, sold out, too few seats) change nothing.
+
+        Concurrency (ADR-005): the event row is locked (SELECT ... FOR UPDATE) before the
+        seat count is read. A second booker for the same event waits at that line until the
+        first commits, then reads the updated count, so check-then-decrement is atomic and
+        seats can never be oversold. Bookings for other events are not blocked. The
+        decrement and the booking insert are one transaction: both happen or neither does.
         """
-        event = events.get_active(self._session, event_id)
+        event = events.get_active(self._session, event_id, for_update=True)
         if event is None:
             raise EventNotFoundError()
         now = self._clock.now()
