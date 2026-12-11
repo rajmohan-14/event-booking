@@ -67,4 +67,6 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
+# The tests are code too: `mypy` checks both, with the same strict settings.
+files = ["app", "tests"]
 plugins = ["pydantic.mypy"]
