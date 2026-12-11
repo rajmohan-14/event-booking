@@ -10,7 +10,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.api.cookies import SESSION_COOKIE
+from app.api.cookies import cookie_names
 from app.core.clock import Clock
 from app.core.config import Settings
 from app.core.errors import ForbiddenError, UnauthorizedError
@@ -90,7 +90,9 @@ def get_current_user(
             raise NotAuthenticatedError()
         token = credentials.credentials
     else:
-        token = request.cookies.get(SESSION_COOKIE, "")
+        # Only the active name: in secure mode an unprefixed cookie may have been planted.
+        settings: Settings = request.app.state.settings
+        token = request.cookies.get(cookie_names(settings).access_token, "")
         if not token:
             raise NotAuthenticatedError()
     user = users.get_by_id(session, tokens.user_id_from(token))

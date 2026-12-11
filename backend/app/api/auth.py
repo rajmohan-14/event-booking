@@ -2,10 +2,16 @@
 
 from fastapi import APIRouter, Response, status
 
-from app.api.cookies import set_session_cookies
+from app.api.cookies import cookie_names, set_session_cookies
 from app.api.deps import AuthServiceDep, CurrentUser, SettingsDep
 from app.api.docs import AUTH_ERRORS, problem_responses
-from app.schemas.auth import AuthResponse, LoginRequest, RegisterRequest, UserResponse
+from app.schemas.auth import (
+    AuthResponse,
+    CookieNamesResponse,
+    LoginRequest,
+    RegisterRequest,
+    UserResponse,
+)
 from app.services.auth_service import (
     EmailAlreadyRegisteredError,
     EmailDomainReservedError,
@@ -49,3 +55,12 @@ def login(
 def me(user: CurrentUser) -> UserResponse:
     """The signed-in user's profile."""
     return UserResponse.of(user)
+
+
+@router.get("/cookie-names")
+def get_cookie_names(settings: SettingsDep) -> CookieNamesResponse:
+    """The session cookie names in use: __Host- prefixed with Secure cookies, plain in
+    plain-HTTP development. The frontend reads the CSRF cookie by this name.
+    """
+    names = cookie_names(settings)
+    return CookieNamesResponse(access_token=names.access_token, csrf_token=names.csrf_token)
