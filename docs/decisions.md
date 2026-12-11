@@ -348,6 +348,14 @@ Decided by Raj Mohan on 2026-12-11, with his reasons.
   refuses to create either name (`EMAIL_DOMAIN_RESERVED`, `EVENT_CODE_RESERVED`), so a
   record in the namespace can only have come from the seed. Without that reservation, a
   real person registering `jane@lumen.demo` would be deleted by the next reset.
+- **A code never crosses the namespace boundary** (added after the PR #1 review). Because
+  the reset recognises demo events only by their code, an event's code may change only
+  within its own side: a real event cannot be renamed into `DEMO-`, and a demo event cannot
+  be renamed out of it (both `EVENT_CODE_RESERVED`). Without the second rule the demo admin
+  could rename `DEMO-JAZZ-TERRACE` to `JAZZ-TERRACE`, and every later reset would leave it
+  behind as a "real" event. A demo event may move to another `DEMO-` code, under the usual
+  format and uniqueness rules, because it stays demo-owned. Emails need no such rule: the
+  API has no way to change one.
 - **Never delete real data.** If any real customer's booking (confirmed or cancelled)
   refers to a demo event, the reset aborts before changing anything and names the events by
   code and name only - never the customer. Deleting the event would require deleting that
@@ -363,3 +371,7 @@ Decided by Raj Mohan on 2026-12-11, with his reasons.
   is passed, for a deliberately public demo deployment.
 - **Known limitation:** on a shared public demo, anyone using the published admin account
   can change demo data until the next reset; the reset is the remedy, not a prevention.
+  Events that account *creates* get ordinary codes, so they are not demo-owned and every
+  reset leaves them; they must be removed by hand. Recognising ownership by an immutable
+  marker (a "created by the seed" column) would cover them, but needs a migration and was
+  deferred.
