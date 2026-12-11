@@ -20,7 +20,10 @@ ADMIN = {**AUTH, 403: {"ADMIN_REQUIRED"}}
 VALIDATION = {"VALIDATION_ERROR"}
 
 EXPECTED: dict[tuple[str, str], dict[int, set[str]]] = {
-    ("post", "/api/auth/register"): {409: {"EMAIL_ALREADY_REGISTERED"}, 422: VALIDATION},
+    ("post", "/api/auth/register"): {
+        409: {"EMAIL_ALREADY_REGISTERED"},
+        422: VALIDATION | {"EMAIL_DOMAIN_RESERVED"},
+    },
     ("post", "/api/auth/login"): {401: {"INVALID_CREDENTIALS"}, 422: VALIDATION},
     ("get", "/api/auth/me"): AUTH,
     ("get", "/api/events"): {**AUTH, 422: VALIDATION},
@@ -32,13 +35,13 @@ EXPECTED: dict[tuple[str, str], dict[int, set[str]]] = {
     ("post", "/api/events"): {
         **ADMIN,
         409: {"EVENT_CODE_TAKEN"},
-        422: VALIDATION | {"EVENT_START_IN_PAST"},
+        422: VALIDATION | {"EVENT_START_IN_PAST", "EVENT_CODE_RESERVED"},
     },
     ("put", "/api/events/{event_id}"): {
         **ADMIN,
         404: {"EVENT_NOT_FOUND"},
         409: {"EVENT_CODE_TAKEN", "EVENT_ALREADY_STARTED"},
-        422: VALIDATION | {"EVENT_START_IN_PAST"},
+        422: VALIDATION | {"EVENT_START_IN_PAST", "EVENT_CODE_RESERVED"},
     },
     ("delete", "/api/events/{event_id}"): {**ADMIN, 404: {"EVENT_NOT_FOUND"}, 422: VALIDATION},
     ("post", "/api/events/{event_id}/add-seats"): {
