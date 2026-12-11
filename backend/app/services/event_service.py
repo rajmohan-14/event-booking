@@ -89,6 +89,16 @@ class EventService:
         self._commit()
         return event
 
+    def delete(self, event_id: uuid.UUID) -> None:
+        """Soft-delete an event (ADR-014): hidden and unbookable, but its row, bookings and
+        code are kept.
+        """
+        event = events.get_active(self._session, event_id, for_update=True)
+        if event is None:
+            raise EventNotFoundError()
+        event.deleted_at = self._clock.now()
+        self._session.commit()
+
     def _locked_upcoming_event(self, event_id: uuid.UUID) -> Event:
         """Lock a non-deleted event that has not started, for the rest of the transaction.
 
