@@ -97,7 +97,7 @@ Categories: `concert`, `conference`, `sports`, `theatre`, `comedy`, `workshop`.
 | `event_id` | `UUID` | `NOT NULL`, FK → `events.id` `ON DELETE RESTRICT` |
 | `tickets` | `INTEGER` | `NOT NULL`, `CHECK (tickets >= 1)` |
 | `unit_price` | `NUMERIC(10,2)` | `NOT NULL`, `CHECK (unit_price >= 0)` — snapshot of `events.ticket_price` |
-| `total_price` | `NUMERIC(12,2)` | `NOT NULL`, `CHECK (total_price = unit_price * tickets)` |
+| `total_price` | `NUMERIC(18,2)` | `NOT NULL`, `CHECK (total_price = unit_price * tickets)`; 18 digits because there is no per-booking cap (ADR-022) |
 | `status` | `VARCHAR(16)` | `NOT NULL`, `CHECK (status IN ('confirmed','cancelled'))` |
 | `idempotency_key` | `VARCHAR(64)` | nullable; `UNIQUE (user_id, idempotency_key)` |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT now()` — the "booked at" time |
