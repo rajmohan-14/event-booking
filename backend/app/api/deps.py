@@ -17,6 +17,7 @@ from app.db.session import get_db
 from app.models import User
 from app.repositories import users
 from app.services.auth_service import AuthService
+from app.services.booking_service import BookingService
 from app.services.event_service import EventService
 
 DbSession = Annotated[Session, Depends(get_db)]
@@ -100,3 +101,10 @@ def get_event_service(session: DbSession, clock: ClockDep) -> EventService:
 
 
 EventServiceDep = Annotated[EventService, Depends(get_event_service)]
+
+
+def get_booking_service(session: DbSession, clock: ClockDep) -> BookingService:
+    return BookingService(session, clock)
+
+
+BookingServiceDep = Annotated[BookingService, Depends(get_booking_service)]
