@@ -23,6 +23,7 @@ import logging
 from fastapi import Request
 
 from app.api.cookies import cookie_names
+from app.api.origins import is_allowed_origin
 from app.core.config import Settings
 from app.core.csrf import csrf_token_for
 from app.core.errors import ForbiddenError
@@ -57,7 +58,7 @@ def require_csrf(request: Request, session_token: str, settings: Settings) -> No
 
 def _failure(request: Request, session_token: str, settings: Settings) -> str | None:
     origin = request.headers.get("origin")
-    if origin is not None and not _is_trusted(origin, request, settings):
+    if origin is not None and not is_allowed_origin(origin, request, settings):
         return "the Origin is not allowed"
 
     submitted = request.headers.get(CSRF_HEADER, "")
@@ -77,9 +78,3 @@ def _failure(request: Request, session_token: str, settings: Settings) -> str | 
     if not header_matches_session:
         return "the CSRF token does not belong to this session"
     return None
-
-
-def _is_trusted(origin: str, request: Request, settings: Settings) -> bool:
-    own = f"{request.url.scheme}://{request.url.netloc}"
-    allowed = {own.lower(), *(trusted.lower() for trusted in settings.trusted_origins)}
-    return origin.lower() in allowed
