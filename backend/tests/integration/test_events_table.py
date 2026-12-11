@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from sqlalchemy import Engine, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError
 
 VALID: dict[str, Any] = {
     "code": "ROCK-2027",
@@ -53,10 +53,16 @@ def test_code_is_unique(clean_db: Engine) -> None:
         _insert_event(clean_db)
 
 
-@pytest.mark.parametrize("code", ["rock-2027", "AB", "ROCK 2027", "ROCK_2027", "R" * 33])
+@pytest.mark.parametrize("code", ["rock-2027", "AB", "ROCK 2027", "ROCK_2027"])
 def test_code_must_match_the_format(clean_db: Engine, code: str) -> None:
     with pytest.raises(IntegrityError, match="ck_events_code_format"):
         _insert_event(clean_db, code=code)
+
+
+def test_code_longer_than_32_characters_is_rejected(clean_db: Engine) -> None:
+    # Refused by the VARCHAR(32) column type itself, before the format check runs.
+    with pytest.raises(DataError, match="too long"):
+        _insert_event(clean_db, code="R" * 33)
 
 
 def test_category_must_be_known(clean_db: Engine) -> None:
