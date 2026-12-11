@@ -3,9 +3,10 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Header, Response, status
+from fastapi import APIRouter, Header, Query, Response, status
 
 from app.api.deps import BookingServiceDep, ClockDep, CurrentUser
+from app.repositories.bookings import BookingView
 from app.schemas.bookings import BookingResponse, BookRequest
 from app.schemas.common import Page, PageQuery
 
@@ -45,10 +46,19 @@ def book_tickets(
 
 @router.get("/api/bookings/me")
 def my_bookings(
-    user: CurrentUser, service: BookingServiceDep, clock: ClockDep, paging: PageQuery
+    user: CurrentUser,
+    service: BookingServiceDep,
+    clock: ClockDep,
+    paging: PageQuery,
+    view: Annotated[
+        BookingView | None,
+        Query(description="upcoming, past or cancelled; omit for every booking"),
+    ] = None,
 ) -> Page[BookingResponse]:
-    """The signed-in user's bookings, newest first, including cancelled ones."""
-    items, total = service.list_mine(user, offset=paging.offset, limit=paging.page_size)
+    """The signed-in user's bookings: all of them newest first, or one view
+    (upcoming soonest first, past most recent first, cancelled most recent first).
+    """
+    items, total = service.list_mine(user, view=view, offset=paging.offset, limit=paging.page_size)
     now = clock.now()
     return Page(
         items=[BookingResponse.of(booking, now) for booking in items],
