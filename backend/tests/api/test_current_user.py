@@ -1,35 +1,19 @@
 """GET /api/auth/me and the bearer-token checks every protected endpoint relies on."""
 
 import uuid
-from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 import jwt
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, delete, update
+from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 
 from app.core.clock import FixedClock
-from app.core.config import Settings
-from app.main import create_app
 from app.models import User
 from tests.helpers import bearer, register
 
 ME = "/api/auth/me"
-START = datetime(2027, 1, 15, 12, 0, tzinfo=UTC)
-
-
-@pytest.fixture
-def clock() -> FixedClock:
-    return FixedClock(START)
-
-
-@pytest.fixture
-def timed_client(settings: Settings, clean_db: Engine, clock: FixedClock) -> Iterator[TestClient]:
-    """A client for an app whose clock only moves when the test moves it."""
-    with TestClient(create_app(settings, clock=clock), raise_server_exceptions=False) as client:
-        yield client
 
 
 def test_returns_the_signed_in_users_profile(client: TestClient) -> None:
@@ -78,13 +62,13 @@ def test_token_signed_with_another_secret_is_invalid(client: TestClient) -> None
     assert response.json()["code"] == "INVALID_TOKEN"
 
 
-def test_token_is_valid_until_sixty_minutes(timed_client: TestClient, clock: FixedClock) -> None:
-    token = register(timed_client)["access_token"]
+def test_token_is_valid_until_sixty_minutes(client: TestClient, clock: FixedClock) -> None:
+    token = register(client)["access_token"]
 
     clock.advance(timedelta(minutes=59))
-    still_valid = timed_client.get(ME, headers=bearer(token))
+    still_valid = client.get(ME, headers=bearer(token))
     clock.advance(timedelta(minutes=2))
-    expired = timed_client.get(ME, headers=bearer(token))
+    expired = client.get(ME, headers=bearer(token))
 
     assert still_valid.status_code == 200
     assert expired.status_code == 401
