@@ -9,10 +9,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
+from app.core.demo import DEMO_EVENT_CODE_PREFIX, is_demo_event_code
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.db.errors import violated_constraint
 from app.models import Event
-from app.repositories import events
+from app.repositories import events, stats
 from app.repositories.events import EventFilters, EventSales, SortOrder
 
 UNIQUE_CODE_CONSTRAINT = "uq_events_code"
@@ -30,6 +31,16 @@ class EventAlreadyStartedError(ConflictError):
 
     def __init__(self) -> None:
         super().__init__("This event has already started.")
+
+
+class EventCodeReservedError(UnprocessableError):
+    code = "EVENT_CODE_RESERVED"
+
+    def __init__(self) -> None:
+        super().__init__(
+            f"Event codes starting with {DEMO_EVENT_CODE_PREFIX} are reserved for demo events, "
+            f"and demo events keep a {DEMO_EVENT_CODE_PREFIX} code."
+        )
 
 
 class InvalidDateRangeError(UnprocessableError):
@@ -81,6 +92,8 @@ class EventService:
     def create(self, details: EventDetails, *, seats: int) -> Event:
         """Create an event with ``seats`` seats, all available."""
         details = _normalised(details)
+        if is_demo_event_code(details.code):
+            raise EventCodeReservedError()  # only the demo seed creates these
         self._require_future_start(details.starts_at)
         if events.get_by_code(self._session, details.code) is not None:
             raise EventCodeTakenError()
@@ -126,6 +139,10 @@ class EventService:
             limit=limit,
         )
 
+    def summary(self) -> stats.Summary:
+        """For admins: totals across every event, as of the injected clock's now."""
+        return stats.summary(self._session, now=self._clock.now())
+
     def list_with_sales(self, *, offset: int, limit: int) -> tuple[list[EventSales], int]:
         """For admins: every event, including past and deleted ones, with its sales."""
         return events.list_with_sales(self._session, offset=offset, limit=limit)
@@ -134,6 +151,10 @@ class EventService:
         """Replace an event's editable fields. Seats are never changed here (ADR-015)."""
         event = self._locked_upcoming_event(event_id)
         details = _normalised(details)
+        if is_demo_event_code(details.code) != is_demo_event_code(event.code):
+            # A code never crosses the namespace boundary (ADR-024): a real event cannot move
+            # into DEMO-, and a demo event cannot leave it, or the reset would no longer see it.
+            raise EventCodeReservedError()
         self._require_future_start(details.starts_at)
         other = events.get_by_code(self._session, details.code)
         if other is not None and other.id != event.id:

@@ -5,6 +5,7 @@ import uuid
 from fastapi import APIRouter, Response, status
 
 from app.api.deps import AdminUser, ClockDep, CurrentUser, EventServiceDep
+from app.api.docs import ADMIN_ERRORS, AUTH_ERRORS, problem_responses
 from app.repositories.events import SortOrder
 from app.schemas.common import Page, PageQuery
 from app.schemas.events import (
@@ -15,11 +16,20 @@ from app.schemas.events import (
     SearchFilters,
     SortQuery,
 )
+from app.services.event_service import (
+    EventAlreadyStartedError,
+    EventCodeReservedError,
+    EventCodeTakenError,
+    EventNotFoundError,
+    EventStartInPastError,
+    InvalidDateRangeError,
+    InvalidPriceRangeError,
+)
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
 
-@router.get("")
+@router.get("", responses=problem_responses(AUTH_ERRORS))
 def list_events(
     user: CurrentUser, service: EventServiceDep, clock: ClockDep, paging: PageQuery
 ) -> Page[EventResponse]:
@@ -34,7 +44,10 @@ def list_events(
     )
 
 
-@router.get("/search")
+@router.get(
+    "/search",
+    responses=problem_responses(AUTH_ERRORS, InvalidDateRangeError, InvalidPriceRangeError),
+)
 def search_events(
     user: CurrentUser,
     service: EventServiceDep,
@@ -56,7 +69,7 @@ def search_events(
 
 # Routes with a literal path (such as /search) must be declared above this one, or
 # "/{event_id}" would capture them and fail to parse "search" as a UUID.
-@router.get("/{event_id}")
+@router.get("/{event_id}", responses=problem_responses(AUTH_ERRORS, EventNotFoundError))
 def get_event(
     event_id: uuid.UUID, user: CurrentUser, service: EventServiceDep, clock: ClockDep
 ) -> EventResponse:
@@ -64,7 +77,13 @@ def get_event(
     return EventResponse.of(service.get(event_id), clock.now())
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    responses=problem_responses(
+        ADMIN_ERRORS, EventCodeTakenError, EventStartInPastError, EventCodeReservedError
+    ),
+)
 def create_event(
     payload: EventCreate, admin: AdminUser, service: EventServiceDep, clock: ClockDep
 ) -> EventResponse:
@@ -73,7 +92,17 @@ def create_event(
     return EventResponse.of(event, clock.now())
 
 
-@router.put("/{event_id}")
+@router.put(
+    "/{event_id}",
+    responses=problem_responses(
+        ADMIN_ERRORS,
+        EventNotFoundError,
+        EventCodeTakenError,
+        EventAlreadyStartedError,
+        EventStartInPastError,
+        EventCodeReservedError,
+    ),
+)
 def update_event(
     event_id: uuid.UUID,
     payload: EventUpdate,
@@ -86,7 +115,11 @@ def update_event(
     return EventResponse.of(event, clock.now())
 
 
-@router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{event_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=problem_responses(ADMIN_ERRORS, EventNotFoundError),
+)
 def delete_event(event_id: uuid.UUID, admin: AdminUser, service: EventServiceDep) -> Response:
     """Delete an event (admin only). It disappears from listings and cannot be booked;
     existing bookings keep their history.
@@ -95,7 +128,10 @@ def delete_event(event_id: uuid.UUID, admin: AdminUser, service: EventServiceDep
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/{event_id}/add-seats")
+@router.post(
+    "/{event_id}/add-seats",
+    responses=problem_responses(ADMIN_ERRORS, EventNotFoundError, EventAlreadyStartedError),
+)
 def add_seats(
     event_id: uuid.UUID,
     payload: AddSeatsRequest,

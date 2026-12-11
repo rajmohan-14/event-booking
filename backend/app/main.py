@@ -3,10 +3,13 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import timedelta
+from typing import Any
 
 from fastapi import FastAPI
+from fastapi.openapi.utils import get_openapi
 
 from app.api import admin, auth, bookings, events, health
+from app.api.docs import ProblemDetails
 from app.core.clock import Clock, SystemClock
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
@@ -53,7 +56,31 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     app.include_router(events.router)
     app.include_router(bookings.router)
     app.include_router(admin.router)
+    app.openapi = lambda: _openapi_with_problem_details(app)  # type: ignore[method-assign]
     return app
+
+
+API_DESCRIPTION = (
+    "Every error is an RFC 9457 problem-details body (application/problem+json) with a "
+    "stable `code` and the `request_id` of the request. Each operation lists the errors "
+    "it returns; any operation may also answer 500 INTERNAL_ERROR on an unexpected failure."
+)
+
+
+def _openapi_with_problem_details(app: FastAPI) -> dict[str, Any]:
+    """FastAPI's generated document, plus the ProblemDetails schema the error responses
+    reference (it is not a response_model of any route, so FastAPI would not include it).
+    """
+    if app.openapi_schema is None:
+        document = get_openapi(
+            title=app.title, version=app.version, description=API_DESCRIPTION, routes=app.routes
+        )
+        schema = ProblemDetails.model_json_schema(ref_template="#/components/schemas/{model}")
+        schemas = document.setdefault("components", {}).setdefault("schemas", {})
+        schemas.update(schema.pop("$defs", {}))
+        schemas["ProblemDetails"] = schema
+        app.openapi_schema = document
+    return app.openapi_schema
 
 
 app = create_app()

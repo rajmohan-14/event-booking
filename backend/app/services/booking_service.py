@@ -11,6 +11,7 @@ from app.core.errors import ConflictError, ForbiddenError, NotFoundError, Unproc
 from app.db.errors import violated_constraint
 from app.models import Booking, BookingStatus, User
 from app.repositories import bookings, events
+from app.repositories.bookings import BookingView
 from app.services.event_service import EventAlreadyStartedError, EventNotFoundError
 
 
@@ -151,13 +152,7 @@ class BookingService:
         time are re-checked under the locks, so of several simultaneous cancels exactly one
         succeeds and the seats come back exactly once.
         """
-        booking = bookings.get(self._session, booking_id)
-        if booking is None:
-            raise BookingNotFoundError()
-        if booking.user_id != user.id:
-            # Before any state check: a stranger learns nothing about the booking.
-            raise NotBookingOwnerError()
-
+        booking = self._owned_booking(user, booking_id)
         event = events.get_any(self._session, booking.event_id, for_update=True)
         locked = bookings.get(self._session, booking_id, for_update=True)
         assert event is not None and locked is not None  # rows are never hard-deleted
@@ -173,8 +168,35 @@ class BookingService:
         self._session.commit()
         return locked
 
-    def list_mine(self, user: User, *, offset: int, limit: int) -> tuple[list[Booking], int]:
-        return bookings.list_for_user(self._session, user.id, offset=offset, limit=limit)
+    def get_mine(self, user: User, booking_id: uuid.UUID) -> Booking:
+        """One of the user's own bookings (404 if unknown, 403 if someone else's)."""
+        return self._owned_booking(user, booking_id)
+
+    def _owned_booking(self, user: User, booking_id: uuid.UUID) -> Booking:
+        """The single place that decides who may see or act on a booking.
+
+        Ownership is checked before anything about the booking's state is used, so a
+        stranger learns nothing about it beyond "not yours".
+        """
+        booking = bookings.get(self._session, booking_id)
+        if booking is None:
+            raise BookingNotFoundError()
+        if booking.user_id != user.id:
+            raise NotBookingOwnerError()
+        return booking
+
+    def list_mine(
+        self, user: User, *, view: BookingView | None, offset: int, limit: int
+    ) -> tuple[list[Booking], int]:
+        """The user's bookings; "upcoming" and "past" are judged by the injected clock."""
+        return bookings.list_for_user(
+            self._session,
+            user.id,
+            view=view,
+            now=self._clock.now(),
+            offset=offset,
+            limit=limit,
+        )
 
     def _earlier_booking(
         self, user: User, key: str, event_id: uuid.UUID, tickets: int

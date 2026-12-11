@@ -3,6 +3,10 @@
 Tests always run against a dedicated PostgreSQL test database (see ADR-010), configured by
 ``TEST_DATABASE_URL``. The default matches ``docker compose up db``.
 
+Tests that drive the API run on a fixed clock: "now" is tests.helpers.NOW unless a test
+moves it, so time rules (token expiry, "an event that has started cannot be booked") are exact
+and never depend on when the suite runs.
+
 The schema is created once per test run by the real Alembic migrations (not
 ``Base.metadata.create_all``), so every run also proves the migrations work. Tests that
 touch the database get clean tables: they are truncated after each test. Truncation rather
@@ -22,8 +26,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session
 
+from app.core.clock import FixedClock
 from app.core.config import Settings
 from app.main import create_app
+from tests.helpers import NOW, bearer, promote_to_admin, register
 
 TEST_DATABASE_URL = os.getenv(
     "TEST_DATABASE_URL",
@@ -78,8 +84,13 @@ def db_session(clean_db: Engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def app(settings: Settings) -> FastAPI:
-    return create_app(settings)
+def clock() -> FixedClock:
+    return FixedClock(NOW)
+
+
+@pytest.fixture
+def app(settings: Settings, clock: FixedClock) -> FastAPI:
+    return create_app(settings, clock=clock)
 
 
 @pytest.fixture
@@ -87,3 +98,15 @@ def client(app: FastAPI, clean_db: Engine) -> Iterator[TestClient]:
     # raise_server_exceptions=False: assert on the 500 response a real client would see.
     with TestClient(app, raise_server_exceptions=False) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def admin_headers(client: TestClient, db_session: Session) -> dict[str, str]:
+    admin = register(client, email="admin@example.com", full_name="Site Admin")
+    promote_to_admin(db_session, admin)
+    return bearer(admin["access_token"])
+
+
+@pytest.fixture
+def customer_headers(client: TestClient) -> dict[str, str]:
+    return bearer(register(client, email="customer@example.com")["access_token"])

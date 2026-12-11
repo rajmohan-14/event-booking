@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.errors import ConflictError, UnauthorizedError
+from app.core.demo import DEMO_EMAIL_DOMAIN, is_demo_email
+from app.core.errors import ConflictError, UnauthorizedError, UnprocessableError
 from app.core.passwords import hash_password, simulate_password_check, verify_password
 from app.core.tokens import IssuedToken, TokenService
 from app.db.errors import violated_constraint
@@ -20,6 +21,13 @@ class EmailAlreadyRegisteredError(ConflictError):
 
     def __init__(self) -> None:
         super().__init__("An account with this email already exists.")
+
+
+class EmailDomainReservedError(UnprocessableError):
+    code = "EMAIL_DOMAIN_RESERVED"
+
+    def __init__(self) -> None:
+        super().__init__(f"Addresses at {DEMO_EMAIL_DOMAIN} are reserved for demo accounts.")
 
 
 class InvalidCredentialsError(UnauthorizedError):
@@ -70,10 +78,13 @@ class AuthService:
 def create_user(session: Session, *, email: str, password: str, full_name: str, role: Role) -> User:
     """Create and commit an account. Used by registration and by the create-admin command.
 
-    Raises :class:`EmailAlreadyRegisteredError` if the email is taken, including when a
-    simultaneous registration wins the race between our check and our insert.
+    Raises :class:`EmailDomainReservedError` for the demo domain (only the demo seed creates
+    those accounts), and :class:`EmailAlreadyRegisteredError` if the email is taken,
+    including when a simultaneous registration wins the race between check and insert.
     """
     email = normalise_email(email)
+    if is_demo_email(email):
+        raise EmailDomainReservedError()
     if users.get_by_email(session, email) is not None:
         raise EmailAlreadyRegisteredError()
 

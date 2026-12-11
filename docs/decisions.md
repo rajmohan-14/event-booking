@@ -337,3 +337,41 @@ Decided by Raj Mohan on 2026-12-11, with his reasons.
 - **Total price column** is `NUMERIC(18,2)`: with no per-booking cap, a large booking at the
   maximum ticket price must still fit.
 - **Lock order** for every flow that locks both rows: event, then booking (ADR-006).
+
+## ADR-024: Evaluator demo data and its reset
+
+- **Decision:** `python -m app.cli seed-demo` replaces a realistic demo (evaluator and admin
+  accounts, 18 events, 20 bookings) in one transaction. Requirements and the abort
+  behaviour were set by Raj Mohan on 2026-12-11.
+- **Demo ownership is a reserved namespace.** Demo users have emails at `lumen.demo`; demo
+  events have codes starting `DEMO-`; demo bookings are bookings made by demo users. The API
+  refuses to create either name (`EMAIL_DOMAIN_RESERVED`, `EVENT_CODE_RESERVED`), so a
+  record in the namespace can only have come from the seed. Without that reservation, a
+  real person registering `jane@lumen.demo` would be deleted by the next reset.
+- **A code never crosses the namespace boundary** (added after the PR #1 review). Because
+  the reset recognises demo events only by their code, an event's code may change only
+  within its own side: a real event cannot be renamed into `DEMO-`, and a demo event cannot
+  be renamed out of it (both `EVENT_CODE_RESERVED`). Without the second rule the demo admin
+  could rename `DEMO-JAZZ-TERRACE` to `JAZZ-TERRACE`, and every later reset would leave it
+  behind as a "real" event. A demo event may move to another `DEMO-` code, under the usual
+  format and uniqueness rules, because it stays demo-owned. Emails need no such rule: the
+  API has no way to change one.
+- **Never delete real data.** If any real customer's booking (confirmed or cancelled)
+  refers to a demo event, the reset aborts before changing anything and names the events by
+  code and name only - never the customer. Deleting the event would require deleting that
+  booking, which is not ours to delete.
+- **A demo user's booking on a real event** is demo-owned and removed, but its seats are
+  returned to the real event so that event keeps balancing.
+- **Atomic:** lock the demo events, check, return seats, delete, rebuild, verify every
+  event's seat balance, commit; any exception rolls everything back. Tests compare every
+  column of every row before and after an abort and after an injected mid-reset failure.
+- **Repeatable:** dates are relative to the clock, so any reset produces the same shape of
+  demo (this week's events, one starting within the hour, one sold out, past events).
+- **Production guard:** refuses when `ENVIRONMENT=production` unless `--allow-production`
+  is passed, for a deliberately public demo deployment.
+- **Known limitation:** on a shared public demo, anyone using the published admin account
+  can change demo data until the next reset; the reset is the remedy, not a prevention.
+  Events that account *creates* get ordinary codes, so they are not demo-owned and every
+  reset leaves them; they must be removed by hand. Recognising ownership by an immutable
+  marker (a "created by the seed" column) would cover them, but needs a migration and was
+  deferred.

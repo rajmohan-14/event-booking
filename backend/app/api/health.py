@@ -18,7 +18,20 @@ def liveness() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@router.get("/ready", response_model=None)
+@router.get(
+    "/ready",
+    response_model=None,
+    responses={
+        503: {
+            "description": "The database is unreachable",
+            "content": {
+                "application/json": {
+                    "example": {"status": "unavailable", "checks": {"database": "unavailable"}}
+                }
+            },
+        }
+    },
+)
 def readiness(request: Request) -> JSONResponse:
     """The instance can serve traffic: its database is reachable."""
     engine: Engine = request.app.state.engine
