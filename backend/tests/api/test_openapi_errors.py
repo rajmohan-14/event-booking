@@ -17,6 +17,9 @@ from fastapi import FastAPI
 
 AUTH = {401: {"NOT_AUTHENTICATED", "INVALID_TOKEN"}}
 ADMIN = {**AUTH, 403: {"ADMIN_REQUIRED"}}
+# State-changing requests made with the session cookie also need a valid CSRF token (ADR-023).
+WRITE = {**AUTH, 403: {"CSRF_FAILED"}}
+ADMIN_WRITE = {**AUTH, 403: {"ADMIN_REQUIRED", "CSRF_FAILED"}}
 VALIDATION = {"VALIDATION_ERROR"}
 
 EXPECTED: dict[tuple[str, str], dict[int, set[str]]] = {
@@ -34,25 +37,29 @@ EXPECTED: dict[tuple[str, str], dict[int, set[str]]] = {
     },
     ("get", "/api/events/{event_id}"): {**AUTH, 404: {"EVENT_NOT_FOUND"}, 422: VALIDATION},
     ("post", "/api/events"): {
-        **ADMIN,
+        **ADMIN_WRITE,
         409: {"EVENT_CODE_TAKEN"},
         422: VALIDATION | {"EVENT_START_IN_PAST", "EVENT_CODE_RESERVED"},
     },
     ("put", "/api/events/{event_id}"): {
-        **ADMIN,
+        **ADMIN_WRITE,
         404: {"EVENT_NOT_FOUND"},
         409: {"EVENT_CODE_TAKEN", "EVENT_ALREADY_STARTED"},
         422: VALIDATION | {"EVENT_START_IN_PAST", "EVENT_CODE_RESERVED"},
     },
-    ("delete", "/api/events/{event_id}"): {**ADMIN, 404: {"EVENT_NOT_FOUND"}, 422: VALIDATION},
+    ("delete", "/api/events/{event_id}"): {
+        **ADMIN_WRITE,
+        404: {"EVENT_NOT_FOUND"},
+        422: VALIDATION,
+    },
     ("post", "/api/events/{event_id}/add-seats"): {
-        **ADMIN,
+        **ADMIN_WRITE,
         404: {"EVENT_NOT_FOUND"},
         409: {"EVENT_ALREADY_STARTED"},
         422: VALIDATION,
     },
     ("post", "/api/events/{event_id}/book"): {
-        **AUTH,
+        **WRITE,
         404: {"EVENT_NOT_FOUND"},
         409: {"EVENT_SOLD_OUT", "INSUFFICIENT_SEATS", "EVENT_ALREADY_STARTED"},
         422: VALIDATION | {"IDEMPOTENCY_KEY_REUSED"},
@@ -66,7 +73,7 @@ EXPECTED: dict[tuple[str, str], dict[int, set[str]]] = {
     },
     ("post", "/api/bookings/{booking_id}/cancel"): {
         **AUTH,
-        403: {"NOT_BOOKING_OWNER"},
+        403: {"NOT_BOOKING_OWNER", "CSRF_FAILED"},
         404: {"BOOKING_NOT_FOUND"},
         409: {"BOOKING_ALREADY_CANCELLED", "EVENT_ALREADY_STARTED"},
         422: VALIDATION,

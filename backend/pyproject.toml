@@ -27,6 +27,8 @@ dev = [
   "httpx2>=2.18",
   "ruff>=0.6",
   "mypy>=1.11",
+  # browser_tests/ (run separately; also needs `python -m playwright install chromium`)
+  "playwright>=1.49",
 ]
 
 [tool.setuptools.packages.find]
@@ -68,5 +70,5 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header"]
 python_version = "3.12"
 strict = true
 # The tests are code too: `mypy` checks both, with the same strict settings.
-files = ["app", "tests"]
+files = ["app", "tests", "browser_tests"]
 plugins = ["pydantic.mypy"]
