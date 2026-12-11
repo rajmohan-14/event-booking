@@ -7,6 +7,7 @@ from fastapi import APIRouter, Header, Response, status
 
 from app.api.deps import BookingServiceDep, ClockDep, CurrentUser
 from app.schemas.bookings import BookingResponse, BookRequest
+from app.schemas.common import Page, PageQuery
 
 router = APIRouter(tags=["bookings"])
 
@@ -40,3 +41,18 @@ def book_tickets(
         response.status_code = status.HTTP_200_OK
         response.headers["Idempotent-Replayed"] = "true"
     return BookingResponse.of(result.booking, clock.now())
+
+
+@router.get("/api/bookings/me")
+def my_bookings(
+    user: CurrentUser, service: BookingServiceDep, clock: ClockDep, paging: PageQuery
+) -> Page[BookingResponse]:
+    """The signed-in user's bookings, newest first, including cancelled ones."""
+    items, total = service.list_mine(user, offset=paging.offset, limit=paging.page_size)
+    now = clock.now()
+    return Page(
+        items=[BookingResponse.of(booking, now) for booking in items],
+        page=paging.page,
+        page_size=paging.page_size,
+        total=total,
+    )

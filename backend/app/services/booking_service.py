@@ -121,6 +121,9 @@ class BookingService:
             return BookingResult(earlier, replayed=True)
         return BookingResult(booking, replayed=False)
 
+    def list_mine(self, user: User, *, offset: int, limit: int) -> tuple[list[Booking], int]:
+        return bookings.list_for_user(self._session, user.id, offset=offset, limit=limit)
+
     def _earlier_booking(
         self, user: User, key: str, event_id: uuid.UUID, tickets: int
     ) -> Booking | None:
