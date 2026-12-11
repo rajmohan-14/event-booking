@@ -1,10 +1,12 @@
 """Authentication endpoints."""
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Depends, Response, status
 
 from app.api.cookies import cookie_names, set_session_cookies
+from app.api.csrf_protection import CsrfFailedError
 from app.api.deps import AuthServiceDep, CurrentUser, SettingsDep
 from app.api.docs import AUTH_ERRORS, problem_responses
+from app.api.sign_in_origin import require_allowed_origin
 from app.schemas.auth import (
     AuthResponse,
     CookieNamesResponse,
@@ -24,7 +26,10 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 @router.post(
     "/register",
     status_code=status.HTTP_201_CREATED,
-    responses=problem_responses(EmailAlreadyRegisteredError, EmailDomainReservedError),
+    dependencies=[Depends(require_allowed_origin)],
+    responses=problem_responses(
+        CsrfFailedError, EmailAlreadyRegisteredError, EmailDomainReservedError
+    ),
 )
 def register(
     payload: RegisterRequest, auth: AuthServiceDep, response: Response, settings: SettingsDep
@@ -41,7 +46,11 @@ def register(
     return AuthResponse.of(result)
 
 
-@router.post("/login", responses=problem_responses(InvalidCredentialsError))
+@router.post(
+    "/login",
+    dependencies=[Depends(require_allowed_origin)],
+    responses=problem_responses(CsrfFailedError, InvalidCredentialsError),
+)
 def login(
     payload: LoginRequest, auth: AuthServiceDep, response: Response, settings: SettingsDep
 ) -> AuthResponse:
