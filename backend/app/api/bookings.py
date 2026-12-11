@@ -56,3 +56,11 @@ def my_bookings(
         page_size=paging.page_size,
         total=total,
     )
+
+
+@router.post("/api/bookings/{booking_id}/cancel")
+def cancel_booking(
+    booking_id: uuid.UUID, user: CurrentUser, service: BookingServiceDep, clock: ClockDep
+) -> BookingResponse:
+    """Cancel your own booking before the event starts; its seats become available again."""
+    return BookingResponse.of(service.cancel(user, booking_id), clock.now())

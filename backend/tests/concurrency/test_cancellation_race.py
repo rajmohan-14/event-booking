@@ -62,14 +62,17 @@ def _seed(engine: Engine, users: int, seats: int) -> tuple[uuid.UUID, list[uuid.
         return event.id, user_ids
 
 
-def _run_together(
-    actions: list[Callable[[BookingService, Session], None]], engine: Engine
-) -> Counter[str]:
+# One thing a simulated user does: book or cancel, with their own service and session.
+Action = Callable[[BookingService, Session], None]
+
+
+def _run_together(actions: list[tuple[str, Action]], engine: Engine) -> Counter[str]:
+    """Run every action at the same instant; count outcomes as "<role>:<ok or error code>"."""
     start = threading.Barrier(len(actions))
     outcomes: Counter[str] = Counter()
     lock = threading.Lock()
 
-    def run(action: Callable[[BookingService, Session], None]) -> None:
+    def run(role: str, action: Action) -> None:
         with Session(engine) as session:
             service = BookingService(session, FixedClock(NOW))
             start.wait()
@@ -81,9 +84,9 @@ def _run_together(
             except Exception as exc:  # deadlocks would surface here
                 outcome = f"unexpected {type(exc).__name__}"
         with lock:
-            outcomes[outcome] += 1
+            outcomes[f"{role}:{outcome}"] += 1
 
-    threads = [threading.Thread(target=run, args=(action,)) for action in actions]
+    threads = [threading.Thread(target=run, args=pair) for pair in actions]
     for thread in threads:
         thread.start()
     for thread in threads:
@@ -116,15 +119,18 @@ def test_simultaneous_cancels_of_one_booking_return_the_seats_once(engine: Engin
         assert me is not None
         service.cancel(me, booking_id)
 
-    outcomes = _run_together([cancel] * 10, engine)
+    outcomes = _run_together([("cancel", cancel)] * 10, engine)
 
-    assert outcomes == Counter({"ok": 1, "BOOKING_ALREADY_CANCELLED": 9})
+    assert outcomes == Counter({"cancel:ok": 1, "cancel:BOOKING_ALREADY_CANCELLED": 9})
     assert _balance(engine, event_id) == (10, 10, 0)
 
 
 def test_bookings_and_cancellations_together_keep_the_seats_balanced(engine: Engine) -> None:
-    # 30 users hold 1-ticket bookings; at the same instant those 30 cancel while 30 others
-    # try to book. However it interleaves: no deadlock, and the books always balance.
+    # 30 users hold 1-ticket bookings (10 of 40 seats are free); at the same instant those 30
+    # cancel while 30 others try to book. Depending on the interleaving, a booker may get in
+    # before enough cancellations have run and be told "sold out" - correct behaviour. So
+    # this asserts only what must hold in every order: no deadlock, every cancellation
+    # succeeds, bookers either book or are refused as sold out, and the seats balance.
     event_id, user_ids = _seed(engine, users=60, seats=40)
     holders, newcomers = user_ids[:30], user_ids[30:]
     held: dict[uuid.UUID, uuid.UUID] = {}
@@ -135,7 +141,7 @@ def test_bookings_and_cancellations_together_keep_the_seats_balanced(engine: Eng
             assert user is not None
             held[user_id] = service.book(user, event_id, 1).booking.id
 
-    def canceller(user_id: uuid.UUID) -> Callable[[BookingService, Session], None]:
+    def canceller(user_id: uuid.UUID) -> Action:
         def cancel(service: BookingService, session: Session) -> None:
             user = session.get(User, user_id)
             assert user is not None
@@ -143,7 +149,7 @@ def test_bookings_and_cancellations_together_keep_the_seats_balanced(engine: Eng
 
         return cancel
 
-    def booker(user_id: uuid.UUID) -> Callable[[BookingService, Session], None]:
+    def booker(user_id: uuid.UUID) -> Action:
         def book(service: BookingService, session: Session) -> None:
             user = session.get(User, user_id)
             assert user is not None
@@ -151,12 +157,14 @@ def test_bookings_and_cancellations_together_keep_the_seats_balanced(engine: Eng
 
         return book
 
-    actions = [canceller(u) for u in holders] + [booker(u) for u in newcomers]
+    actions = [("cancel", canceller(u)) for u in holders] + [("book", booker(u)) for u in newcomers]
     outcomes = _run_together(actions, engine)
 
-    assert not [outcome for outcome in outcomes if outcome.startswith("unexpected")]
+    booked = outcomes["book:ok"]
+    assert outcomes["cancel:ok"] == 30
+    assert booked + outcomes["book:EVENT_SOLD_OUT"] == 30
+    assert sum(outcomes.values()) == 60  # nothing unexpected, e.g. a deadlock error
+    assert booked >= 10  # the 10 seats that were free can never be refused
     total, available, sold = _balance(engine, event_id)
+    assert sold == booked
     assert total == available + sold == 40
-    # 40 seats, 30 cancelled, at most 30 newcomers: everyone fits, whatever the order.
-    assert outcomes == Counter({"ok": 60})
-    assert sold == 30

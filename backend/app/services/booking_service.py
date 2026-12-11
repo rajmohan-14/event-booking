@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
-from app.core.errors import ConflictError, UnprocessableError
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnprocessableError
 from app.db.errors import violated_constraint
 from app.models import Booking, BookingStatus, User
 from app.repositories import bookings, events
@@ -27,6 +27,27 @@ class InsufficientSeatsError(ConflictError):
     def __init__(self, available: int) -> None:
         seats = "1 seat is" if available == 1 else f"{available} seats are"
         super().__init__(f"Only {seats} available for this event.")
+
+
+class BookingNotFoundError(NotFoundError):
+    code = "BOOKING_NOT_FOUND"
+
+    def __init__(self) -> None:
+        super().__init__("No such booking.")
+
+
+class NotBookingOwnerError(ForbiddenError):
+    code = "NOT_BOOKING_OWNER"
+
+    def __init__(self) -> None:
+        super().__init__("Only the person who made this booking can cancel it.")
+
+
+class BookingAlreadyCancelledError(ConflictError):
+    code = "BOOKING_ALREADY_CANCELLED"
+
+    def __init__(self) -> None:
+        super().__init__("This booking has already been cancelled.")
 
 
 class IdempotencyKeyReusedError(UnprocessableError):
@@ -120,6 +141,37 @@ class BookingService:
                 raise
             return BookingResult(earlier, replayed=True)
         return BookingResult(booking, replayed=False)
+
+    def cancel(self, user: User, booking_id: uuid.UUID) -> Booking:
+        """Cancel the user's own booking before the event starts, returning its seats.
+
+        Concurrency (ADR-006): ownership is checked on an unlocked read (it never changes);
+        then the event row is locked, then the booking row - the same order as every other
+        flow that locks both, so bookings and cancellations cannot deadlock. Status and start
+        time are re-checked under the locks, so of several simultaneous cancels exactly one
+        succeeds and the seats come back exactly once.
+        """
+        booking = bookings.get(self._session, booking_id)
+        if booking is None:
+            raise BookingNotFoundError()
+        if booking.user_id != user.id:
+            # Before any state check: a stranger learns nothing about the booking.
+            raise NotBookingOwnerError()
+
+        event = events.get_any(self._session, booking.event_id, for_update=True)
+        locked = bookings.get(self._session, booking_id, for_update=True)
+        assert event is not None and locked is not None  # rows are never hard-deleted
+        if locked.is_cancelled:
+            raise BookingAlreadyCancelledError()
+        now = self._clock.now()
+        if event.has_started(now):
+            raise EventAlreadyStartedError()
+
+        locked.status = BookingStatus.CANCELLED.value
+        locked.cancelled_at = now
+        event.seats_available += locked.tickets
+        self._session.commit()
+        return locked
 
     def list_mine(self, user: User, *, offset: int, limit: int) -> tuple[list[Booking], int]:
         return bookings.list_for_user(self._session, user.id, offset=offset, limit=limit)

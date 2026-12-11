@@ -7,7 +7,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from app.models import Event
@@ -21,9 +21,22 @@ def get_by_code(session: Session, code: str) -> Event | None:
 def get_active(session: Session, event_id: uuid.UUID, *, for_update: bool = False) -> Event | None:
     """A non-deleted event. ``for_update`` takes a row lock until the transaction ends."""
     query = select(Event).where(Event.id == event_id, Event.deleted_at.is_(None))
-    if for_update:
-        query = query.with_for_update()
-    return session.scalar(query)
+    return session.scalar(_locked(query) if for_update else query)
+
+
+def get_any(session: Session, event_id: uuid.UUID, *, for_update: bool = False) -> Event | None:
+    """An event whether or not it is deleted (bookings of deleted events stay valid)."""
+    query = select(Event).where(Event.id == event_id)
+    return session.scalar(_locked(query) if for_update else query)
+
+
+def _locked(query: Select[Event]) -> Select[Event]:
+    """SELECT ... FOR UPDATE, refreshing any copy of the row the session already holds.
+
+    Without populate_existing, an Event loaded earlier in the same session (e.g. through a
+    booking's relationship) would keep its old seat count even after the lock is taken.
+    """
+    return query.with_for_update().execution_options(populate_existing=True)
 
 
 @dataclass(frozen=True)

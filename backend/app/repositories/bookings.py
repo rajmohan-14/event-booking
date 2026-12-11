@@ -24,3 +24,11 @@ def list_for_user(
         query.order_by(Booking.created_at.desc(), Booking.id.desc()).offset(offset).limit(limit)
     ).all()
     return list(page), total
+
+
+def get(session: Session, booking_id: uuid.UUID, *, for_update: bool = False) -> Booking | None:
+    query = select(Booking).where(Booking.id == booking_id)
+    if for_update:
+        # of=Booking: lock only the booking row here; its event is locked separately and first.
+        query = query.with_for_update(of=Booking).execution_options(populate_existing=True)
+    return session.scalar(query)
