@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from fastapi import FastAPI
 
-from app.api import auth, health
+from app.api import auth, events, health
 from app.core.clock import Clock, SystemClock
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
@@ -50,6 +50,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
 
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(events.router)
     return app
 
 

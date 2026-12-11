@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import ConflictError, UnauthorizedError
 from app.core.passwords import hash_password, simulate_password_check, verify_password
 from app.core.tokens import IssuedToken, TokenService
+from app.db.errors import violated_constraint
 from app.models import Role, User
 from app.repositories import users
 
@@ -84,12 +85,7 @@ def create_user(session: Session, *, email: str, password: str, full_name: str, 
         session.commit()
     except IntegrityError as exc:
         session.rollback()
-        if _violated_constraint(exc) == UNIQUE_EMAIL_CONSTRAINT:
+        if violated_constraint(exc) == UNIQUE_EMAIL_CONSTRAINT:
             raise EmailAlreadyRegisteredError() from exc
         raise
     return user
-
-
-def _violated_constraint(exc: IntegrityError) -> str | None:
-    diagnostics = getattr(exc.orig, "diag", None)
-    return getattr(diagnostics, "constraint_name", None)
