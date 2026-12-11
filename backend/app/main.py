@@ -7,6 +7,7 @@ from typing import Any
 
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.api import admin, auth, bookings, events, health
 from app.api.docs import ProblemDetails
@@ -49,6 +50,10 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     # Middleware added last runs first: the request id must exist before access logging.
     app.add_middleware(AccessLogMiddleware)
     app.add_middleware(RequestIdMiddleware)
+    if settings.trusted_proxies:
+        # Added last, so it runs first: the scheme and client address are corrected before
+        # anything reads them - and only for requests that come from a configured proxy.
+        app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings.trusted_proxies)
     register_error_handlers(app)
 
     app.include_router(health.router)
