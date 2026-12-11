@@ -269,3 +269,43 @@ and the cost accepted.
   rejected (422), and admins are created only by the `create-admin` command.
 - **Concurrent registration** with the same email: the database `UNIQUE` constraint decides,
   and the loser receives the same 409 as any other duplicate.
+
+## ADR-021: Event rules
+
+The four product decisions below were proposed as defaults and accepted by Raj Mohan on
+2026-12-11 when he asked to start the events work.
+
+### 1. Event codes: 3-32 characters of `A-Z`, `0-9` and `-`, stored upper-case
+
+- **Why:** Codes are identifiers people read aloud, type and print on tickets. A narrow
+  alphabet avoids look-alike Unicode, spaces and case variants; `rock-2027` and
+  `ROCK-2027` are the same code.
+- **Enforced:** normalised (trimmed, upper-cased) by the API, and a database `CHECK`
+  constraint on the pattern plus the `UNIQUE` index.
+- **Rejected:** free text (harder to search, easy to create near-duplicates).
+
+### 2. An event that has started cannot be edited (409 `EVENT_ALREADY_STARTED`)
+
+- **Why:** Its date is in the past and people have attended it; changing its price or time
+  after the fact would make booking records inconsistent with the event they refer to.
+- **Rejected:** allowing edits that do not touch the time.
+- **Trade-off:** a typo in a past event's description stays. Acceptable.
+
+### 3. Free events are allowed (`ticket_price >= 0`)
+
+- **Why:** Community meetups and free workshops are real events. A zero price needs no
+  special handling: total = 0 x tickets.
+
+### 4. Search and listing cover upcoming events only
+
+- **Why:** The spec's list endpoint is "all upcoming events" and customers can only book
+  upcoming events. Admins see past events through the admin listing with stats.
+
+### Further rules
+
+- `starts_at` must include a timezone offset and be in the future when created or moved.
+- `seats_available` is accepted on create only (ADR-015); `PUT` rejects it (422).
+- Deleted events: hidden, unbookable, codes stay reserved (ADR-014).
+- Listing order is `starts_at`, then `code`, so pages are stable when two events start at
+  the same time.
+- Name and venue search escape `%` and `_`, so they match literally.
