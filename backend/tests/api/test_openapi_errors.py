@@ -26,6 +26,7 @@ EXPECTED: dict[tuple[str, str], dict[int, set[str]]] = {
     },
     ("post", "/api/auth/login"): {401: {"INVALID_CREDENTIALS"}, 422: VALIDATION},
     ("get", "/api/auth/me"): AUTH,
+    ("get", "/api/auth/cookie-names"): {},  # public, no input: nothing to fail
     ("get", "/api/events"): {**AUTH, 422: VALIDATION},
     ("get", "/api/events/search"): {
         **AUTH,
@@ -112,7 +113,9 @@ def test_documented_error_statuses_match_reality(
     assert set(errors) == set(EXPECTED[(method, path)])
 
 
-@pytest.mark.parametrize(("method", "path"), sorted(EXPECTED))
+@pytest.mark.parametrize(
+    ("method", "path"), sorted(op for op, errors in EXPECTED.items() if errors)
+)
 def test_each_error_names_its_codes_and_uses_problem_details(
     spec: dict[str, Any], method: str, path: str
 ) -> None:

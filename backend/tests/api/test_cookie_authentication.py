@@ -7,6 +7,10 @@ when a perfectly good cookie is also present. Only a request with no Authorizati
 at all is authenticated by the cookie. Otherwise a stale or broken header could be silently
 "rescued" by the cookie, and a request would act as a different user than the one it named.
 
+With Secure cookies the session cookie is __Host-access_token. The server reads only that
+name, so an unprefixed access_token cookie planted from a sibling subdomain (which browsers
+allow, unlike a __Host- one) is ignored rather than mistaken for the session.
+
 CSRF protection for cookie-authenticated writes is a separate, later step.
 """
 
@@ -26,7 +30,8 @@ from tests.helpers import bearer, promote_to_admin, register, sign_in
 
 ME = "/api/auth/me"
 ADMIN_SUMMARY = "/api/admin/summary"
-SESSION_COOKIE = "access_token"
+SESSION_COOKIE = "__Host-access_token"
+PLAIN_SESSION_COOKIE = "access_token"  # COOKIE_SECURE=false only
 
 
 def _browser_session(client: TestClient, token: str) -> None:
@@ -220,3 +225,51 @@ def test_a_malformed_or_unsupported_header_is_rejected_not_replaced_by_the_cooki
     response = client.get(ME, headers={"Authorization": value})
 
     _assert_rejected(response, "NOT_AUTHENTICATED")
+
+
+# --- Only the configured name counts: planted cookies are ignored ----------------------
+
+
+def test_in_secure_mode_an_unprefixed_session_cookie_is_ignored(client: TestClient) -> None:
+    # Even holding a valid token: a sibling subdomain could have set it.
+    raj = register(client)
+    client.cookies.clear()
+    client.cookies.set(PLAIN_SESSION_COOKIE, raj["access_token"])
+
+    _assert_rejected(client.get(ME), "NOT_AUTHENTICATED")
+
+
+@pytest.mark.parametrize("planted_first", [True, False], ids=["planted first", "planted last"])
+def test_a_planted_unprefixed_cookie_cannot_displace_the_real_session(
+    client: TestClient, planted_first: bool
+) -> None:
+    # Cookie tossing: an attacker signs the victim's browser into the attacker's account by
+    # adding a Domain cookie for the whole site. Browsers send both cookies, in either order.
+    attacker = register(client, email="attacker@example.com", full_name="Mallory")
+    victim = register(client, email="victim@example.com", full_name="Victim")
+    planted = f"{PLAIN_SESSION_COOKIE}={attacker['access_token']}"
+    real = f"{SESSION_COOKIE}={victim['access_token']}"
+    client.cookies.clear()
+
+    header = f"{planted}; {real}" if planted_first else f"{real}; {planted}"
+    response = client.get(ME, headers={"Cookie": header})
+
+    assert response.json()["id"] == victim["user"]["id"]
+
+
+def test_in_plain_http_development_the_unprefixed_cookie_signs_in(
+    plain_http_client: TestClient,
+) -> None:
+    raj = register(plain_http_client)  # the client keeps the unprefixed cookies
+
+    assert plain_http_client.get(ME).json()["id"] == raj["user"]["id"]
+
+
+def test_in_plain_http_development_a_prefixed_cookie_is_not_read(
+    plain_http_client: TestClient,
+) -> None:
+    raj = register(plain_http_client)
+    plain_http_client.cookies.clear()
+    plain_http_client.cookies.set(SESSION_COOKIE, raj["access_token"])
+
+    _assert_rejected(plain_http_client.get(ME), "NOT_AUTHENTICATED")

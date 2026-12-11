@@ -104,6 +104,14 @@ def client(app: FastAPI, clean_db: Engine) -> Iterator[TestClient]:
 
 
 @pytest.fixture
+def plain_http_client(settings: Settings, clean_db: Engine) -> Iterator[TestClient]:
+    """Local development over plain HTTP, with COOKIE_SECURE=false (no __Host- names)."""
+    app = create_app(settings.model_copy(update={"cookie_secure": False}))
+    with TestClient(app, base_url="http://testserver") as http_client:
+        yield http_client
+
+
+@pytest.fixture
 def admin_headers(client: TestClient, db_session: Session) -> dict[str, str]:
     admin = register(client, email="admin@example.com", full_name="Site Admin")
     promote_to_admin(db_session, admin)
