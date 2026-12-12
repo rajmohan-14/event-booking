@@ -129,6 +129,15 @@ describe('signing in', () => {
     expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true')
   })
 
+  it('sends someone already signed in on to the page in next, not always to the events', async () => {
+    server.use(signedInAs(customer), http.get('/api/bookings/me', () => HttpResponse.json({ items: [], page: 1, page_size: 10, total: 0 })))
+
+    const app = renderApp('/login?next=%2Fbookings%3Fview%3Dpast')
+
+    await waitFor(() => expect(app.location().pathname).toBe('/bookings'))
+    expect(app.location().search).toBe('?view=past')
+  })
+
   it('skips the form for someone already signed in', async () => {
     server.use(signedInAs(customer), listedEvents())
 
