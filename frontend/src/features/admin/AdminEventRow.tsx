@@ -7,7 +7,7 @@ import type { EventWithSales } from '../../api/types'
 import { Button } from '../../components/Button'
 import { buttonClass } from '../../components/buttonClass'
 import { ErrorNotice } from '../../components/ErrorNotice'
-import { formatDateTime, formatPrice } from '../../lib/format'
+import { formatDateTime, formatMoney, formatPrice } from '../../lib/format'
 
 type Mode = 'idle' | 'seats' | 'delete'
 
@@ -61,7 +61,7 @@ export function AdminEventRow({ event, onDone }: { event: EventWithSales; onDone
       <td className="py-3 pr-4 text-right font-mono text-sm">
         {event.seats_sold} / {event.total_seats}
       </td>
-      <td className="py-3 pr-4 text-right font-mono text-sm">{formatPrice(event.revenue)}</td>
+      <td className="py-3 pr-4 text-right font-mono text-sm">{formatMoney(event.revenue)}</td>
       <td className="py-3">
         {mode === 'idle' && editable && (
           <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">

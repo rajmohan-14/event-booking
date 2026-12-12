@@ -8,7 +8,7 @@ import { ErrorNotice } from '../components/ErrorNotice'
 import { Pagination } from '../components/Pagination'
 import { Spinner } from '../components/Spinner'
 import { AdminEventRow } from '../features/admin/AdminEventRow'
-import { formatPrice } from '../lib/format'
+import { formatMoney } from '../lib/format'
 
 const PAGE_SIZE = 20
 
@@ -55,7 +55,7 @@ export function AdminPage() {
         ) : (
           <dl className="grid grid-cols-2 border-y border-ink sm:grid-cols-4">
             {[
-              ['Revenue', formatPrice(summary.data.revenue)],
+              ['Revenue', formatMoney(summary.data.revenue)],
               ['Tickets sold', String(summary.data.tickets_sold)],
               ['Upcoming events', String(summary.data.upcoming_events)],
               ['Seats still free', `${summary.data.upcoming_seats_available} of ${summary.data.upcoming_capacity}`],

@@ -42,7 +42,7 @@ export function EventDetailPage() {
         All events
       </Link>
       <div className="mt-6 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(280px,0.9fr)]">
-        <div className="mx-auto w-full max-w-sm border border-ink lg:max-w-none">
+        <div className="w-full max-w-[260px] border border-ink sm:max-w-sm lg:max-w-none">
           <Poster code={event.code} category={event.category} className="aspect-[4/5] w-full" />
         </div>
         <div>

@@ -7,19 +7,18 @@ export interface FormatOptions {
   timeZone?: string
 }
 
-/** Stub: specified by format.test.ts. */
-export function formatMoney(_amount: string, _options: FormatOptions = {}): string {
-  return ''
-}
-
-export function formatPrice(price: string, { locale }: FormatOptions = {}): string {
-  const amount = Number(price)
-  if (amount === 0) return 'Free'
+/** An amount of money (revenue, a total): zero is ₹0.00. */
+export function formatMoney(amount: string, { locale }: FormatOptions = {}): string {
   return new Intl.NumberFormat(locale ?? 'en-IN', {
     style: 'currency',
     currency: 'INR',
     minimumFractionDigits: 2,
-  }).format(amount)
+  }).format(Number(amount))
+}
+
+/** A ticket price: zero means the event is free. */
+export function formatPrice(price: string, options: FormatOptions = {}): string {
+  return Number(price) === 0 ? 'Free' : formatMoney(price, options)
 }
 
 export function formatDateTime(iso: string, { locale, timeZone }: FormatOptions = {}): string {
