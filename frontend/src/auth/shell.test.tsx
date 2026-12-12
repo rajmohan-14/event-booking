@@ -55,6 +55,40 @@ describe('signing in', () => {
     expect(sent()).toEqual({ email: 'raj@example.com', password: 'correct horse battery' })
   })
 
+  it("updates the header straight away: the user's name and Sign out", async () => {
+    server.use(signedInAs(null))
+    loginSucceeds()
+    renderApp('/login')
+    const user = userEvent.setup()
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Email'), 'raj@example.com')
+    await user.type(screen.getByLabelText('Password'), 'pw')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+    expect(screen.getByText('Raj Mohan')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('updates the header after registering, too', async () => {
+    server.use(
+      signedInAs(null),
+      cookieNames,
+      listedEvents(),
+      http.post('/api/auth/register', () => HttpResponse.json(authResponse(customer), { status: 201 })),
+    )
+    renderApp('/register')
+    const user = userEvent.setup()
+
+    await user.type(await screen.findByLabelText('Your name'), 'Raj Mohan')
+    await user.type(screen.getByLabelText('Email'), 'raj@example.com')
+    await user.type(screen.getByLabelText('Password'), 'correct horse battery')
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(await screen.findByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+  })
+
   it('ignores a next link that points to another site', async () => {
     server.use(signedInAs(null))
     loginSucceeds()
