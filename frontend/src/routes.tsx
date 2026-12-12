@@ -19,7 +19,7 @@ export const routes: RouteObject[] = [
       {
         path: '/login',
         element: (
-          <RedirectIfSignedIn to="/events">
+          <RedirectIfSignedIn>
             <LoginPage />
           </RedirectIfSignedIn>
         ),
@@ -27,7 +27,7 @@ export const routes: RouteObject[] = [
       {
         path: '/register',
         element: (
-          <RedirectIfSignedIn to="/events">
+          <RedirectIfSignedIn>
             <RegisterPage />
           </RedirectIfSignedIn>
         ),

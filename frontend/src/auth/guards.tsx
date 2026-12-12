@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Navigate, useLocation, useSearchParams } from 'react-router'
 import { PageMessage } from '../components/PageMessage'
 import { Spinner } from '../components/Spinner'
+import { safeNext } from '../lib/redirect'
 import { useAuth } from './useAuth'
 
 /** Signed-in users only; everyone else goes to /login?next=<where they were going>. */
@@ -32,10 +33,14 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
   )
 }
 
-/** Sign-in pages: someone already signed in goes straight on. */
-export function RedirectIfSignedIn({ to, children }: { to: string; children: ReactNode }) {
+/**
+ * Sign-in pages: someone signed in goes on to `next` (checked by safeNext). This also runs the
+ * moment a sign-in succeeds, so it must agree with where the page itself navigates.
+ */
+export function RedirectIfSignedIn({ children }: { children: ReactNode }) {
   const { status } = useAuth()
+  const [params] = useSearchParams()
   if (status === 'loading') return <Spinner label="Checking your session" />
-  if (status === 'signed-in') return <Navigate to={to} replace />
+  if (status === 'signed-in') return <Navigate to={safeNext(params.get('next'))} replace />
   return children
 }
