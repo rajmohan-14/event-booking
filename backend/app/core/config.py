@@ -7,6 +7,7 @@ touching environment variables.
 
 import ipaddress
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
@@ -48,6 +49,35 @@ class Settings(BaseSettings):
     # Reverse proxies (IP addresses or networks) whose X-Forwarded-Proto and X-Forwarded-For
     # the app believes. Empty: forwarded headers are ignored. Comma-separated.
     trusted_proxies: Annotated[list[str], NoDecode] = []
+    # The built React app (frontend/dist). When set, the API serves it on its own origin,
+    # so the browser session needs no cross-site exceptions (ADR-023). Unset in local
+    # development, where the Vite dev server serves the app.
+    frontend_dist: Path | None = None
+
+    @field_validator("database_url")
+    @classmethod
+    def _psycopg_driver(cls, value: str) -> str:
+        """Hosting platforms (Render among them) hand out postgres:// or postgresql:// URLs,
+        which SQLAlchemy reads as psycopg2. The installed driver is psycopg 3."""
+        for prefix in ("postgresql://", "postgres://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value.removeprefix(prefix)
+        return value
+
+    @field_validator("frontend_dist", mode="before")
+    @classmethod
+    def _blank_frontend_dist_is_unset(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("frontend_dist")
+    @classmethod
+    def _a_built_frontend(cls, value: Path | None) -> Path | None:
+        # Refuse to start rather than answer 404 for every page of a half-built deploy.
+        if value is not None and not (value / "index.html").is_file():
+            raise ValueError(f"FRONTEND_DIST must be a built frontend with an index.html: {value}")
+        return value
 
     @field_validator("trusted_origins", mode="before")
     @classmethod
