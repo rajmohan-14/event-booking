@@ -81,3 +81,17 @@ export function authResponse(user: User) {
 export function listedEvents(items: Event[] = []) {
   return http.get('/api/events', () => HttpResponse.json(page(items)))
 }
+
+export function makeEventWithSales(overrides: Partial<import('../api/types').EventWithSales> = {}) {
+  return { ...makeEvent(), seats_sold: 12, revenue: '5988.00', is_deleted: false, ...overrides }
+}
+
+export const adminSummary = {
+  revenue: '5988.00',
+  tickets_sold: 12,
+  confirmed_bookings: 5,
+  cancelled_bookings: 1,
+  upcoming_events: 3,
+  upcoming_capacity: 300,
+  upcoming_seats_available: 288,
+}
