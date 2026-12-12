@@ -54,6 +54,7 @@ describe('event discovery', () => {
 
     await user.type(screen.getByLabelText('Event name'), 'jazz')
     await user.selectOptions(screen.getByLabelText('Category'), 'concert')
+    await user.click(screen.getByText('More filters: venue, dates and price'))
     await user.type(screen.getByLabelText('Lowest price (₹)'), '100')
     await user.selectOptions(screen.getByLabelText('Sort by'), 'ticket_price')
     await user.click(screen.getByRole('button', { name: 'Search events' }))
@@ -91,6 +92,8 @@ describe('event discovery', () => {
 
     expect(await screen.findByLabelText('Venue')).toHaveValue('Mumbai')
     expect(screen.getByLabelText('Category')).toHaveValue('theatre')
+    // An active "more" filter keeps its section open, so it is never hidden.
+    expect(screen.getByText('More filters: venue, dates and price').closest('details')).toHaveAttribute('open')
   })
 
   it('catches an impossible price range before asking the server', async () => {
@@ -100,6 +103,7 @@ describe('event discovery', () => {
     const user = userEvent.setup()
     await screen.findByRole('heading', { name: 'Jazz on the Terrace' })
 
+    await user.click(screen.getByText('More filters: venue, dates and price'))
     await user.type(screen.getByLabelText('Lowest price (₹)'), '900')
     await user.type(screen.getByLabelText('Highest price (₹)'), '100')
     await user.click(screen.getByRole('button', { name: 'Search events' }))

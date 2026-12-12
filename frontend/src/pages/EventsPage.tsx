@@ -32,7 +32,7 @@ export function EventsPage() {
       <h1 className="text-4xl font-medium">Upcoming events</h1>
       <p className="mt-2 text-stone">Pick an event to see the details and book seats.</p>
 
-      <div className="mt-8">
+      <div className="mt-6">
         {/* key: reset the form's draft when the URL changes (back button, clear). */}
         <SearchFilters key={params.toString()} initial={filters} onApply={(next) => apply(next)} />
       </div>
@@ -59,7 +59,7 @@ export function EventsPage() {
             <p className="mb-6 text-sm text-stone">
               {query.data.total} {query.data.total === 1 ? 'event' : 'events'}
             </p>
-            <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
               {query.data.items.map((event) => (
                 <li key={event.id}>
                   <EventCard event={event} />

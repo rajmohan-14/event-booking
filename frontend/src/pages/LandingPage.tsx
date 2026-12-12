@@ -95,9 +95,9 @@ export function LandingPage() {
       </section>
 
       <div className="relative mx-auto hidden h-[440px] w-full max-w-md sm:block" aria-hidden="true">
-        <Poster code="LIVE MUSIC" category="concert" className="absolute left-0 top-10 w-56 -rotate-6 border border-ink" />
-        <Poster code="THEATRE" category="theatre" className="absolute left-36 top-0 w-56 rotate-3 border border-ink" />
-        <Poster code="MATCH DAY" category="sports" className="absolute left-20 top-48 w-48 -rotate-2 border border-ink" />
+        <Poster code="LIVE MUSIC" category="concert" className="absolute left-0 top-12 w-52 -rotate-6 border border-ink" />
+        <Poster code="THEATRE" category="theatre" className="absolute left-40 top-0 w-52 rotate-3 border border-ink" />
+        <Poster code="MATCH DAY" category="sports" className="absolute left-20 top-56 w-44 -rotate-2 border border-ink" />
       </div>
     </div>
   )

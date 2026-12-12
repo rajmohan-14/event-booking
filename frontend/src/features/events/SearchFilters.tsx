@@ -38,9 +38,8 @@ export function SearchFilters({ initial, onApply }: { initial: Filters; onApply:
 
   return (
     <form onSubmit={submit} role="search" aria-label="Find events" className="border-y border-ink py-5">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr]">
         <Field label="Event name">{(a) => <Input {...a} value={draft.name} onChange={set('name')} placeholder="e.g. jazz" />}</Field>
-        <Field label="Venue">{(a) => <Input {...a} value={draft.venue} onChange={set('venue')} placeholder="e.g. Mumbai" />}</Field>
         <Field label="Category">
           {(a) => (
             <Select {...a} value={draft.category} onChange={set('category')}>
@@ -64,15 +63,22 @@ export function SearchFilters({ initial, onApply }: { initial: Filters; onApply:
             </Select>
           )}
         </Field>
-        <Field label="From">{(a) => <Input {...a} type="date" value={draft.from} onChange={set('from')} />}</Field>
-        <Field label="To">{(a) => <Input {...a} type="date" value={draft.to} onChange={set('to')} />}</Field>
-        <Field label="Lowest price (₹)">
-          {(a) => <Input {...a} type="number" min="0" step="0.01" inputMode="decimal" value={draft.min_price} onChange={set('min_price')} />}
-        </Field>
-        <Field label="Highest price (₹)">
-          {(a) => <Input {...a} type="number" min="0" step="0.01" inputMode="decimal" value={draft.max_price} onChange={set('max_price')} />}
-        </Field>
       </div>
+      {/* Open by default when any of these is in use, so an active filter is never hidden. */}
+      <details className="group mt-4" open={Boolean(initial.venue || initial.from || initial.to || initial.min_price || initial.max_price)}>
+        <summary className="cursor-pointer font-display text-sm font-medium select-none">More filters: venue, dates and price</summary>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <Field label="Venue">{(a) => <Input {...a} value={draft.venue} onChange={set('venue')} placeholder="e.g. Mumbai" />}</Field>
+          <Field label="From">{(a) => <Input {...a} type="date" value={draft.from} onChange={set('from')} />}</Field>
+          <Field label="To">{(a) => <Input {...a} type="date" value={draft.to} onChange={set('to')} />}</Field>
+          <Field label="Lowest price (₹)">
+            {(a) => <Input {...a} type="number" min="0" step="0.01" inputMode="decimal" value={draft.min_price} onChange={set('min_price')} />}
+          </Field>
+          <Field label="Highest price (₹)">
+            {(a) => <Input {...a} type="number" min="0" step="0.01" inputMode="decimal" value={draft.max_price} onChange={set('max_price')} />}
+          </Field>
+        </div>
+      </details>
       {error && (
         <p role="alert" className="mt-4 text-danger">
           {error}

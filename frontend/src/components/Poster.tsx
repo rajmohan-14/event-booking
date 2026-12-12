@@ -9,7 +9,6 @@ import type { ReactElement } from 'react'
 
 const INK = '#11110F'
 const IVORY = '#F3F0E8'
-const LIME = '#D6FF4F'
 const LAVENDER = '#B9A7E8'
 const TERRACOTTA = '#C86B4A'
 
@@ -47,7 +46,7 @@ const MOTIFS = {
     const rings = Array.from({ length: 9 }, (_, i) => (
       <circle key={i} cx={cx} cy={cy} r={22 + i * 26} fill="none" stroke={LAVENDER} strokeWidth={i % 3 === 0 ? 6 : 2} />
     ))
-    return { background: INK, shapes: [...rings, <circle key="dot" cx={cx} cy={cy} r={12} fill={LIME} />] }
+    return { background: INK, shapes: [...rings, <circle key="dot" cx={cx} cy={cy} r={12} fill={TERRACOTTA} />] }
   },
   // A ruled grid with one highlighted cell: the agenda.
   conference: (next) => {
@@ -72,10 +71,10 @@ const MOTIFS = {
   sports: (next) => {
     const angle = -25 + next() * 50
     const lanes = Array.from({ length: 8 }, (_, i) => (
-      <rect key={i} x={-200} y={-100 + i * 70} width={700} height={i % 2 ? 26 : 10} fill={i % 2 ? IVORY : INK} />
+      <rect key={i} x={-200} y={-100 + i * 70} width={700} height={i % 2 ? 26 : 12} fill={i % 2 ? TERRACOTTA : IVORY} />
     ))
     return {
-      background: TERRACOTTA,
+      background: INK,
       shapes: [
         <g key="lanes" transform={`rotate(${angle} ${W / 2} ${H / 2})`}>
           {lanes}
@@ -109,12 +108,12 @@ const MOTIFS = {
         cx={next() * W}
         cy={next() * H}
         r={10 + next() * 46}
-        fill={i % 4 === 0 ? LAVENDER : 'none'}
+        fill={i % 3 === 0 ? LAVENDER : 'none'}
         stroke={INK}
         strokeWidth={3}
       />
     ))
-    return { background: LIME, shapes: bubbles }
+    return { background: TERRACOTTA, shapes: bubbles }
   },
   // Offset stacked blocks: things being made.
   workshop: (next) => {
@@ -127,7 +126,7 @@ const MOTIFS = {
           y={40 + i * 48}
           width={width}
           height={36}
-          fill={i % 3 === 0 ? TERRACOTTA : 'none'}
+          fill={i % 3 === 0 ? TERRACOTTA : i % 3 === 1 ? LAVENDER : 'none'}
           stroke={INK}
           strokeWidth={3}
         />
@@ -155,7 +154,7 @@ export function Poster({
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
-      className={`block h-auto w-full ${className}`}
+      className={`block h-auto ${className}`}
       role="presentation"
       aria-hidden="true"
       preserveAspectRatio="xMidYMid slice"
