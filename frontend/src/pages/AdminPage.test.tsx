@@ -47,7 +47,10 @@ describe('admin area', () => {
   })
 
   it('shows the sales summary and every event with what it sold', async () => {
-    adminData([makeEventWithSales(), makeEventWithSales({ id: 'gone', name: 'Old Show', code: 'OLD-1', is_deleted: true })])
+    adminData([
+      makeEventWithSales(),
+      makeEventWithSales({ id: 'gone', name: 'Old Show', code: 'OLD-1', is_deleted: true, seats_sold: 0, revenue: '0.00' }),
+    ])
 
     renderApp('/admin')
 
@@ -56,6 +59,7 @@ describe('admin area', () => {
     const jazz = row('Jazz on the Terrace')
     expect(within(jazz).getByText('12 / 120')).toBeInTheDocument()
     expect(within(row('Old Show')).getByText('Deleted')).toBeInTheDocument()
+    expect(within(row('Old Show')).getByText('₹0.00')).toBeInTheDocument() // revenue, not "Free"
     expect(within(row('Old Show')).queryByRole('link', { name: /Edit/ })).not.toBeInTheDocument()
   })
 

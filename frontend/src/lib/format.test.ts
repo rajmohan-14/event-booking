@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { availability, formatDateTime, formatPrice } from './format'
+import { availability, formatDateTime, formatMoney, formatPrice } from './format'
 
 const IN = { locale: 'en-IN', timeZone: 'Asia/Kolkata' }
 
@@ -11,6 +11,14 @@ describe('formatPrice', () => {
 
   it('shows a zero price as free', () => {
     expect(formatPrice('0.00', IN)).toBe('Free')
+  })
+})
+
+describe('formatMoney', () => {
+  // Revenue and totals: zero is an amount, not a free ticket.
+  it('always shows an amount, including zero', () => {
+    expect(formatMoney('0.00', IN)).toBe('₹0.00')
+    expect(formatMoney('104264.00', IN)).toBe('₹1,04,264.00')
   })
 })
 

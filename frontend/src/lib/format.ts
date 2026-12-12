@@ -7,6 +7,11 @@ export interface FormatOptions {
   timeZone?: string
 }
 
+/** Stub: specified by format.test.ts. */
+export function formatMoney(_amount: string, _options: FormatOptions = {}): string {
+  return ''
+}
+
 export function formatPrice(price: string, { locale }: FormatOptions = {}): string {
   const amount = Number(price)
   if (amount === 0) return 'Free'
