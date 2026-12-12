@@ -11,6 +11,7 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.api import admin, auth, bookings, events, health
 from app.api.docs import ProblemDetails
+from app.api.frontend import mount_frontend
 from app.core.clock import Clock, SystemClock
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
@@ -61,6 +62,9 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     app.include_router(events.router)
     app.include_router(bookings.router)
     app.include_router(admin.router)
+    if settings.frontend_dist is not None:
+        # Last, so every API route above it takes precedence over the app's catch-all route.
+        mount_frontend(app, settings.frontend_dist)
     app.openapi = lambda: _openapi_with_problem_details(app)  # type: ignore[method-assign]
     return app
 
