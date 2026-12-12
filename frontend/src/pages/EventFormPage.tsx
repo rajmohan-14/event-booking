@@ -52,7 +52,8 @@ function EventForm({ event }: { event?: Event }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   // Editing never changes seats (that's "Add seats"), so the seats rule must not block it.
-  const schema = editing ? eventEditSchema : eventFormSchema
+  // The code rule also depends on the event's current code (ADR-024).
+  const schema = event ? eventEditSchema(event.code) : eventFormSchema
   const form = useForm<EventFormValues>({
     resolver: zodResolver(schema),
     defaultValues: event ? eventToForm(event) : emptyEventForm(),
