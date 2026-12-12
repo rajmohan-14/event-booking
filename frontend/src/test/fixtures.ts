@@ -76,3 +76,8 @@ export const cookieNames = http.get('/api/auth/cookie-names', () =>
 export function authResponse(user: User) {
   return { access_token: 'token', token_type: 'bearer', expires_in: 3600, user }
 }
+
+/** GET /api/events with these events (the unfiltered list). */
+export function listedEvents(items: Event[] = []) {
+  return http.get('/api/events', () => HttpResponse.json(page(items)))
+}

@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { server } from '../test/server'
-import { adminUser, authResponse, cookieNames, customer, problem, signedInAs } from '../test/fixtures'
+import { adminUser, authResponse, cookieNames, customer, listedEvents, problem, signedInAs } from '../test/fixtures'
 import { renderApp } from '../test/render'
 
 function loginSucceeds(user = customer) {
   let body: unknown = null
   server.use(
     cookieNames,
+    listedEvents(),
     http.post('/api/auth/login', async ({ request }) => {
       body = await request.json()
       return HttpResponse.json(authResponse(user))
@@ -30,7 +31,7 @@ describe('protected pages', () => {
   })
 
   it('show the page to a signed-in user', async () => {
-    server.use(signedInAs(customer))
+    server.use(signedInAs(customer), listedEvents())
 
     renderApp('/events')
 
@@ -96,7 +97,7 @@ describe('signing in', () => {
   })
 
   it('skips the form for someone already signed in', async () => {
-    server.use(signedInAs(customer))
+    server.use(signedInAs(customer), listedEvents())
 
     const app = renderApp('/login')
 
@@ -110,6 +111,7 @@ describe('registering', () => {
       signedInAs(null),
       cookieNames,
       http.post('/api/auth/register', () => HttpResponse.json(authResponse(customer), { status: 201 })),
+      listedEvents(),
     )
     const app = renderApp('/register')
     const user = userEvent.setup()
@@ -155,14 +157,14 @@ describe('registering', () => {
 
 describe('header', () => {
   it('shows the admin area only to admins', async () => {
-    server.use(signedInAs(adminUser))
+    server.use(signedInAs(adminUser), listedEvents())
     renderApp('/events')
 
     expect(await screen.findByRole('link', { name: 'Admin' })).toBeInTheDocument()
   })
 
   it('hides the admin area from customers', async () => {
-    server.use(signedInAs(customer))
+    server.use(signedInAs(customer), listedEvents())
     renderApp('/events')
 
     await screen.findByRole('link', { name: 'My bookings' })
@@ -174,6 +176,7 @@ describe('header', () => {
     server.use(
       signedInAs(customer),
       cookieNames,
+      listedEvents(),
       http.post('/api/auth/logout', () => {
         loggedOut = true
         return new HttpResponse(null, { status: 204 })
