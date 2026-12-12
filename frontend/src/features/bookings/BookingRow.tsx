@@ -31,7 +31,7 @@ export function BookingRow({ booking, onCancelled }: { booking: Booking; onCance
 
   return (
     <li className="grid grid-cols-[72px_1fr] gap-4 border-t border-ink py-5 sm:grid-cols-[96px_1fr_auto]">
-      <div className="border border-ink">
+      <div className="self-start border border-ink">
         <Poster code={booking.event.code} category={booking.event.category} className="aspect-[4/5] w-full" />
       </div>
       <div className="min-w-0">
