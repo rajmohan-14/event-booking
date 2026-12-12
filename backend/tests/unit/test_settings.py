@@ -156,3 +156,16 @@ def test_trusted_proxies_accept_addresses_and_networks(monkeypatch: pytest.Monke
     monkeypatch.setenv("TRUSTED_PROXIES", "10.0.0.0/8, 192.168.1.10, ::1")
 
     _settings(environment="development")  # does not raise
+
+
+def test_a_blank_public_origin_counts_as_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PUBLIC_ORIGIN", "   ")
+
+    assert _settings(environment="development").public_origin is None
+
+
+def test_a_public_origin_with_an_invalid_port_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PUBLIC_ORIGIN", "https://lumen.example.com:99999")
+
+    with pytest.raises(ValidationError, match="PUBLIC_ORIGIN"):
+        _settings(environment="development")
