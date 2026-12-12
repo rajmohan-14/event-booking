@@ -18,7 +18,9 @@ describe('formatDateTime', () => {
   it("shows an event's UTC start in the visitor's time zone", () => {
     const shown = formatDateTime('2027-01-11T14:00:00Z', IN)
 
-    expect(shown).toContain('11 Jan 2027')
+    // The day, month, year and local time; separators are the locale's business.
+    expect(shown).toMatch(/\b11 Jan\b/)
+    expect(shown).toContain('2027')
     expect(shown).toMatch(/7:30\s?pm/i)
   })
 })
