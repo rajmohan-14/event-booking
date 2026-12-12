@@ -68,7 +68,12 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
 API_DESCRIPTION = (
     "Every error is an RFC 9457 problem-details body (application/problem+json) with a "
     "stable `code` and the `request_id` of the request. Each operation lists the errors "
-    "it returns; any operation may also answer 500 INTERNAL_ERROR on an unexpected failure."
+    "it returns; any operation may also answer 500 INTERNAL_ERROR on an unexpected failure.\n\n"
+    "Authentication: browsers use the HttpOnly session cookie set by register and login "
+    "(names from GET /api/auth/cookie-names); POST, PUT, PATCH and DELETE made with it also "
+    "need the X-CSRF-Token header (the CSRF cookie's value). API clients send "
+    "Authorization: Bearer <access_token>, which needs no CSRF token. See "
+    "docs/frontend-api-guide.md."
 )
 
 

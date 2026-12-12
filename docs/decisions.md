@@ -338,6 +338,43 @@ Decided by Raj Mohan on 2026-12-11, with his reasons.
   maximum ticket price must still fit.
 - **Lock order** for every flow that locks both rows: event, then booking (ADR-006).
 
+## ADR-023: Browser sessions in HttpOnly cookies, with CSRF and Origin checks
+
+Decided by Raj Mohan on 2026-12-11 ("Option C"), after comparing token storage in
+`localStorage` with cookies; follow-up decisions on 2026-12-12 as noted.
+
+**Context.** The SPA needs to stay signed in. A JWT in `localStorage` can be read by any
+script, so one XSS bug leaks the session. A cookie the script cannot read removes that, but
+a browser attaches cookies to requests other sites trigger, which brings CSRF.
+
+**Decision.**
+
+| Topic | Choice |
+|---|---|
+| Session storage | The JWT in an HttpOnly, `SameSite=Lax`, `Path=/`, host-only cookie that lives as long as the token (60 minutes). The body still returns the token for API clients. |
+| Cookie names | `__Host-access_token` and `__Host-csrf_token` when `COOKIE_SECURE=true` (default, required in production): browsers then refuse any copy set with a `Domain`, so a sibling subdomain cannot plant a session ("cookie tossing"). Plain names only for plain-HTTP development. `GET /api/auth/cookie-names` reports the active names. |
+| Which credential | An `Authorization` header, if present, alone decides, even when malformed: it is never replaced by the cookie. The cookie is used only when there is no header. |
+| CSRF | Signed double-submit: a cookie-authenticated POST/PUT/PATCH/DELETE needs `X-CSRF-Token` equal to the CSRF cookie **and** to HMAC-SHA256(server secret, session token). Constant-time comparison. Bearer requests and safe methods are exempt. |
+| Origin (defence in depth) | On those writes, and on login and registration, an `Origin` header must be our own origin or in `TRUSTED_ORIGINS`; no `Origin` (a non-browser client) is allowed. |
+| Own origin | `PUBLIC_ORIGIN` (required in production, https); otherwise the request's scheme and `Host`. Forwarded headers only from `TRUSTED_PROXIES`; start with `python -m app.serve` (see `deployment-security.md`). |
+| Failures | One code, `403 CSRF_FAILED`, one message; the log names the failed check, never a token. |
+| Logout | `POST /api/auth/logout` expires both cookies (204). With the cookie it needs the CSRF token, so another site cannot sign a user out. |
+
+**Consequences.**
+
+- An XSS bug can still act as the user while the page is open, but cannot steal the
+  session; CSRF needs our page to read the token. A Content-Security-Policy would narrow
+  XSS further; it belongs with serving the SPA and is not part of this decision.
+- JWTs cannot be revoked: logout clears the browser's cookies, but a copied token stays
+  valid until it expires (at most 60 minutes). No refresh tokens: after 60 minutes the user
+  signs in again.
+- No CORS: the SPA must be served from the same origin, or through a dev proxy listed in
+  `TRUSTED_ORIGINS`.
+- Tested against PostgreSQL in `tests/api/test_auth_cookies.py`, `test_cookie_authentication.py`,
+  `test_csrf.py`, `test_sign_in_origin.py`, `test_public_origin.py` and `test_logout.py`, and
+  in Chromium in `browser_tests/` (a forged form from a sibling subdomain is refused although
+  the browser sends the session cookie).
+
 ## ADR-024: Evaluator demo data and its reset
 
 - **Decision:** `python -m app.cli seed-demo` replaces a realistic demo (evaluator and admin
