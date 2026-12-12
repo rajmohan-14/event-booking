@@ -5,6 +5,7 @@ import { EventDetailPage } from './pages/EventDetailPage'
 import { EventsPage } from './pages/EventsPage'
 import { LandingPage } from './pages/LandingPage'
 import { LoginPage } from './pages/LoginPage'
+import { MyBookingsPage } from './pages/MyBookingsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RegisterPage } from './pages/RegisterPage'
 
@@ -42,6 +43,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <EventDetailPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: '/bookings',
+        element: (
+          <RequireAuth>
+            <MyBookingsPage />
           </RequireAuth>
         ),
       },
