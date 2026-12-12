@@ -33,7 +33,8 @@ _APP_FETCH = """async ([method, path, body]) => {
         headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
         body: body === null ? undefined : JSON.stringify(body),
     });
-    return {status: response.status, body: await response.json()};
+    const text = await response.text();  // 204 has no body
+    return {status: response.status, body: text ? JSON.parse(text) : null};
 }"""
 
 
@@ -139,3 +140,21 @@ def test_the_apps_own_page_cancels_with_the_csrf_cookie(
 
     assert cancelled["status"] == 200, cancelled
     assert _booking_status(page, app_url, booking_id) == "cancelled"
+
+
+def test_the_apps_own_page_signs_out_and_the_browser_drops_the_cookies(
+    victim: tuple[Page, str], app_url: str
+) -> None:
+    page, _ = victim
+    assert {c["name"] for c in page.context.cookies()} >= {
+        "__Host-access_token",
+        "__Host-csrf_token",
+    }
+
+    signed_out = _app(page, "POST", "/api/auth/logout")
+    me = _app(page, "GET", "/api/auth/me")
+
+    assert signed_out["status"] == 204, signed_out
+    names = {c["name"] for c in page.context.cookies()}
+    assert "__Host-access_token" not in names and "__Host-csrf_token" not in names
+    assert (me["status"], me["body"]["code"]) == (401, "NOT_AUTHENTICATED")

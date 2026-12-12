@@ -34,6 +34,7 @@ EXPECTED: dict[tuple[str, str], dict[int, set[str]]] = {
         422: VALIDATION,
     },
     ("get", "/api/auth/me"): AUTH,
+    ("post", "/api/auth/logout"): WRITE,
     ("get", "/api/auth/cookie-names"): {},  # public, no input: nothing to fail
     ("get", "/api/events"): {**AUTH, 422: VALIDATION},
     ("get", "/api/events/search"): {
