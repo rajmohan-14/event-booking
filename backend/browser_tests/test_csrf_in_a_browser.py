@@ -15,7 +15,7 @@ import uuid
 from collections.abc import Iterator
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 from playwright.sync_api import Browser, Page
 from sqlalchemy import create_engine, text
@@ -48,7 +48,7 @@ def event_id(app_url: str, database: str) -> str:
     """An upcoming event, created by an admin through the API with a Bearer token."""
     server = app_url.replace("app.lumen.test", "127.0.0.1")
     email = f"admin-{uuid.uuid4().hex[:8]}@example.com"
-    with httpx.Client(base_url=server, verify=False) as api:  # the throwaway certificate
+    with httpx2.Client(base_url=server, verify=False) as api:  # the throwaway certificate
         admin = api.post(
             "/api/auth/register",
             json={"email": email, "password": DEFAULT_PASSWORD, "full_name": "Admin"},
