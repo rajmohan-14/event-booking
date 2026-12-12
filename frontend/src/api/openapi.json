@@ -1,0 +1,2345 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Event Booking API",
+  "description": "Every error is an RFC 9457 problem-details body (application/problem+json) with a stable `code` and the `request_id` of the request. Each operation lists the errors it returns; any operation may also answer 500 INTERNAL_ERROR on an unexpected failure.\n\nAuthentication: browsers use the HttpOnly session cookie set by register and login (names from GET /api/auth/cookie-names); POST, PUT, PATCH and DELETE made with it also need the X-CSRF-Token header (the CSRF cookie's value). API clients send Authorization: Bearer <access_token>, which needs no CSRF token. See docs/frontend-api-guide.md.",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/health": {
+   "get": {
+    "tags": [
+     "health"
+    ],
+    "summary": "Liveness",
+    "description": "The process is running. Deliberately does not touch the database.",
+    "operationId": "liveness_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "type": "object",
+         "title": "Response Liveness Health Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/health/ready": {
+   "get": {
+    "tags": [
+     "health"
+    ],
+    "summary": "Readiness",
+    "description": "The instance can serve traffic: its database is reachable.",
+    "operationId": "readiness_health_ready_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "503": {
+      "description": "The database is unreachable",
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "unavailable",
+         "checks": {
+          "database": "unavailable"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/register": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Register",
+    "description": "Create a customer account and sign it in.\n\nThe access token is returned in the body (for Bearer clients) and set as the HttpOnly\nsession cookie, with its CSRF cookie (for the browser app).",
+    "operationId": "register_api_auth_register_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RegisterRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthResponse"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden: CSRF_FAILED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict: EMAIL_ALREADY_REGISTERED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Content: VALIDATION_ERROR, EMAIL_DOMAIN_RESERVED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/login": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Login",
+    "description": "Exchange email and password for an access token, in the body and as cookies.",
+    "operationId": "login_api_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized: INVALID_CREDENTIALS",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden: CSRF_FAILED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Content: VALIDATION_ERROR",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/me": {
+   "get": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Me",
+    "description": "The signed-in user's profile.",
+    "operationId": "me_api_auth_me_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized: NOT_AUTHENTICATED, INVALID_TOKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/auth/cookie-names": {
+   "get": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Get Cookie Names",
+    "description": "The session cookie names in use: __Host- prefixed with Secure cookies, plain in\nplain-HTTP development. The frontend reads the CSRF cookie by this name.",
+    "operationId": "get_cookie_names_api_auth_cookie_names_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CookieNamesResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/logout": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Logout",
+    "description": "Sign the browser out: expire the session and CSRF cookies.\n\nWith the session cookie this is a cookie-authenticated write, so it needs the CSRF\ntoken like any other (another site cannot sign a user out). A Bearer token cannot be\nrevoked: it stays valid until it expires; this only clears any cookies.",
+    "operationId": "logout_api_auth_logout_post",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "description": "Unauthorized: NOT_AUTHENTICATED, INVALID_TOKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden: CSRF_FAILED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/events": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "List Events",
+    "description": "Upcoming events, soonest first.",
+    "operationId": "list_events_api_events_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "1-based page number",
+       "default": 1,
+       "title": "Page"
+      },
+      "description": "1-based page number"
+     },
+     {
+      "name": "page_size",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Page Size"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_EventResponse_"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized: NOT_AUTHENTICATED, INVALID_TOKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Content: VALIDATION_ERROR",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Create Event",
+    "description": "Create an event (admin only). All its seats start available.",
+    "operationId": "create_event_api_events_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EventCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized: NOT_AUTHENTICATED, INVALID_TOKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden: ADMIN_REQUIRED, CSRF_FAILED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict: EVENT_CODE_TAKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Content: VALIDATION_ERROR, EVENT_START_IN_PAST, EVENT_CODE_RESERVED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/events/search": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Search Events",
+    "description": "Upcoming events matching every given filter (name, venue, category, dates, price).",
+    "operationId": "search_events_api_events_search_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/SortOrder",
+       "default": "starts_at"
+      }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "1-based page number",
+       "default": 1,
+       "title": "Page"
+      },
+      "description": "1-based page number"
+     },
+     {
+      "name": "page_size",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Page Size"
+      }
+     },
+     {
+      "name": "name",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "part of the name",
+       "title": "Name"
+      },
+      "description": "part of the name"
+     },
+     {
+      "name": "venue",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "part of the venue",
+       "title": "Venue"
+      },
+      "description": "part of the venue"
+     },
+     {
+      "name": "category",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Category"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Category"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "earliest start, inclusive, with offset",
+       "title": "Date From"
+      },
+      "description": "earliest start, inclusive, with offset"
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "latest start, inclusive, with offset",
+       "title": "Date To"
+      },
+      "description": "latest start, inclusive, with offset"
+     },
+     {
+      "name": "min_price",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0.0
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Min Price"
+      }
+     },
+     {
+      "name": "max_price",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0.0
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Max Price"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_EventResponse_"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized: NOT_AUTHENTICATED, INVALID_TOKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Content: VALIDATION_ERROR, INVALID_DATE_RANGE, INVALID_PRICE_RANGE",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/events/{event_id}": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Get Event",
+    "description": "One event, including events that have started (shown as not bookable).",
+    "operationId": "get_event_api_events__event_id__get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized: NOT_AUTHENTICATED, INVALID_TOKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found: EVENT_NOT_FOUND",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Content: VALIDATION_ERROR",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Update Event",
+    "description": "Replace an upcoming event's details (admin only). Seats are not editable here.",
+    "operationId": "update_event_api_events__event_id__put",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EventUpdate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized: NOT_AUTHENTICATED, INVALID_TOKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden: ADMIN_REQUIRED, CSRF_FAILED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found: EVENT_NOT_FOUND",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict: EVENT_CODE_TAKEN, EVENT_ALREADY_STARTED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Content: VALIDATION_ERROR, EVENT_START_IN_PAST, EVENT_CODE_RESERVED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Delete Event",
+    "description": "Delete an event (admin only). It disappears from listings and cannot be booked;\nexisting bookings keep their history.",
+    "operationId": "delete_event_api_events__event_id__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "description": "Unauthorized: NOT_AUTHENTICATED, INVALID_TOKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden: ADMIN_REQUIRED, CSRF_FAILED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found: EVENT_NOT_FOUND",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Content: VALIDATION_ERROR",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/events/{event_id}/add-seats": {
+   "post": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Add Seats",
+    "description": "Add seats to an upcoming event (admin only).",
+    "operationId": "add_seats_api_events__event_id__add_seats_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AddSeatsRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized: NOT_AUTHENTICATED, INVALID_TOKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden: ADMIN_REQUIRED, CSRF_FAILED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found: EVENT_NOT_FOUND",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict: EVENT_ALREADY_STARTED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Content: VALIDATION_ERROR",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/events/{event_id}/book": {
+   "post": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "Book Tickets",
+    "description": "Book tickets for an upcoming event at its current price.\n\n201 for a new booking; 200 with ``Idempotent-Replayed: true`` when the\nIdempotency-Key matches an earlier identical request.",
+    "operationId": "book_tickets_api_events__event_id__book_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Optional. Repeat it on retries to avoid booking twice.",
+       "title": "Idempotency-Key"
+      },
+      "description": "Optional. Repeat it on retries to avoid booking twice."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BookRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BookingResponse"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Idempotent replay: this Idempotency-Key already produced a booking for the same request, which is returned unchanged with Idempotent-Replayed: true",
+      "headers": {
+       "Idempotent-Replayed": {
+        "description": "Always 'true' on a replay",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BookingResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized: NOT_AUTHENTICATED, INVALID_TOKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden: CSRF_FAILED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found: EVENT_NOT_FOUND",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict: EVENT_SOLD_OUT, INSUFFICIENT_SEATS, EVENT_ALREADY_STARTED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Content: VALIDATION_ERROR, IDEMPOTENCY_KEY_REUSED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/bookings/me": {
+   "get": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "My Bookings",
+    "description": "The signed-in user's bookings: all of them newest first, or one view\n(upcoming soonest first, past most recent first, cancelled most recent first).",
+    "operationId": "my_bookings_api_bookings_me_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "view",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/BookingView"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "upcoming, past or cancelled; omit for every booking",
+       "title": "View"
+      },
+      "description": "upcoming, past or cancelled; omit for every booking"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "1-based page number",
+       "default": 1,
+       "title": "Page"
+      },
+      "description": "1-based page number"
+     },
+     {
+      "name": "page_size",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Page Size"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_BookingResponse_"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized: NOT_AUTHENTICATED, INVALID_TOKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Content: VALIDATION_ERROR",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/bookings/{booking_id}": {
+   "get": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "Get Booking",
+    "description": "One of your own bookings (the digital ticket).",
+    "operationId": "get_booking_api_bookings__booking_id__get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "booking_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Booking Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BookingResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized: NOT_AUTHENTICATED, INVALID_TOKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden: NOT_BOOKING_OWNER",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found: BOOKING_NOT_FOUND",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Content: VALIDATION_ERROR",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/bookings/{booking_id}/cancel": {
+   "post": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "Cancel Booking",
+    "description": "Cancel your own booking before the event starts; its seats become available again.",
+    "operationId": "cancel_booking_api_bookings__booking_id__cancel_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "booking_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Booking Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BookingResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized: NOT_AUTHENTICATED, INVALID_TOKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden: CSRF_FAILED, NOT_BOOKING_OWNER",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found: BOOKING_NOT_FOUND",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict: BOOKING_ALREADY_CANCELLED, EVENT_ALREADY_STARTED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Content: VALIDATION_ERROR",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/admin/events": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Events With Sales",
+    "description": "Every event, including past and deleted ones, with seats sold and revenue from\nconfirmed bookings. Latest-starting first.",
+    "operationId": "events_with_sales_api_admin_events_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "1-based page number",
+       "default": 1,
+       "title": "Page"
+      },
+      "description": "1-based page number"
+     },
+     {
+      "name": "page_size",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Page Size"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_EventWithSales_"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized: NOT_AUTHENTICATED, INVALID_TOKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden: ADMIN_REQUIRED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Content: VALIDATION_ERROR",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/admin/summary": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Summary",
+    "description": "Headline figures across every event: revenue and tickets from confirmed bookings\n(deleted events included), booking counts, and the capacity of live upcoming events.",
+    "operationId": "summary_api_admin_summary_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AdminSummary"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized: NOT_AUTHENTICATED, INVALID_TOKEN",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden: ADMIN_REQUIRED",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AddSeatsRequest": {
+    "properties": {
+     "seats": {
+      "type": "integer",
+      "maximum": 100000.0,
+      "minimum": 1.0,
+      "title": "Seats"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "seats"
+    ],
+    "title": "AddSeatsRequest"
+   },
+   "AdminSummary": {
+    "properties": {
+     "revenue": {
+      "type": "string",
+      "title": "Revenue"
+     },
+     "tickets_sold": {
+      "type": "integer",
+      "title": "Tickets Sold"
+     },
+     "confirmed_bookings": {
+      "type": "integer",
+      "title": "Confirmed Bookings"
+     },
+     "cancelled_bookings": {
+      "type": "integer",
+      "title": "Cancelled Bookings"
+     },
+     "upcoming_events": {
+      "type": "integer",
+      "title": "Upcoming Events"
+     },
+     "upcoming_capacity": {
+      "type": "integer",
+      "title": "Upcoming Capacity"
+     },
+     "upcoming_seats_available": {
+      "type": "integer",
+      "title": "Upcoming Seats Available"
+     }
+    },
+    "type": "object",
+    "required": [
+     "revenue",
+     "tickets_sold",
+     "confirmed_bookings",
+     "cancelled_bookings",
+     "upcoming_events",
+     "upcoming_capacity",
+     "upcoming_seats_available"
+    ],
+    "title": "AdminSummary"
+   },
+   "AuthResponse": {
+    "properties": {
+     "access_token": {
+      "type": "string",
+      "title": "Access Token"
+     },
+     "token_type": {
+      "type": "string",
+      "const": "bearer",
+      "title": "Token Type",
+      "default": "bearer"
+     },
+     "expires_in": {
+      "type": "integer",
+      "title": "Expires In"
+     },
+     "user": {
+      "$ref": "#/components/schemas/UserResponse"
+     }
+    },
+    "type": "object",
+    "required": [
+     "access_token",
+     "expires_in",
+     "user"
+    ],
+    "title": "AuthResponse"
+   },
+   "BookRequest": {
+    "properties": {
+     "tickets": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Tickets"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "tickets"
+    ],
+    "title": "BookRequest"
+   },
+   "BookingResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "event": {
+      "$ref": "#/components/schemas/EventSummary"
+     },
+     "tickets": {
+      "type": "integer",
+      "title": "Tickets"
+     },
+     "unit_price": {
+      "type": "string",
+      "title": "Unit Price"
+     },
+     "total_price": {
+      "type": "string",
+      "title": "Total Price"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "booked_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Booked At"
+     },
+     "cancelled_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancelled At"
+     },
+     "can_cancel": {
+      "type": "boolean",
+      "title": "Can Cancel"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "event",
+     "tickets",
+     "unit_price",
+     "total_price",
+     "status",
+     "booked_at",
+     "cancelled_at",
+     "can_cancel"
+    ],
+    "title": "BookingResponse"
+   },
+   "BookingView": {
+    "type": "string",
+    "enum": [
+     "upcoming",
+     "past",
+     "cancelled"
+    ],
+    "title": "BookingView",
+    "description": "The My Bookings tabs."
+   },
+   "Category": {
+    "type": "string",
+    "enum": [
+     "concert",
+     "conference",
+     "sports",
+     "theatre",
+     "comedy",
+     "workshop"
+    ],
+    "title": "Category"
+   },
+   "CookieNamesResponse": {
+    "properties": {
+     "access_token": {
+      "type": "string",
+      "title": "Access Token"
+     },
+     "csrf_token": {
+      "type": "string",
+      "title": "Csrf Token"
+     }
+    },
+    "type": "object",
+    "required": [
+     "access_token",
+     "csrf_token"
+    ],
+    "title": "CookieNamesResponse",
+    "description": "The session cookie names this server uses (they depend on COOKIE_SECURE)."
+   },
+   "EventCreate": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "pattern": "^[A-Z0-9-]{3,32}$",
+      "title": "Code"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "venue": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Venue"
+     },
+     "category": {
+      "$ref": "#/components/schemas/Category"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "starts_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Starts At"
+     },
+     "ticket_price": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Ticket Price"
+     },
+     "seats_available": {
+      "type": "integer",
+      "maximum": 100000.0,
+      "minimum": 1.0,
+      "title": "Seats Available"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "code",
+     "name",
+     "venue",
+     "category",
+     "starts_at",
+     "ticket_price",
+     "seats_available"
+    ],
+    "title": "EventCreate"
+   },
+   "EventResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "venue": {
+      "type": "string",
+      "title": "Venue"
+     },
+     "category": {
+      "type": "string",
+      "title": "Category"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "starts_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Starts At"
+     },
+     "ticket_price": {
+      "type": "string",
+      "title": "Ticket Price"
+     },
+     "total_seats": {
+      "type": "integer",
+      "title": "Total Seats"
+     },
+     "seats_available": {
+      "type": "integer",
+      "title": "Seats Available"
+     },
+     "is_bookable": {
+      "type": "boolean",
+      "title": "Is Bookable"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "code",
+     "name",
+     "venue",
+     "category",
+     "description",
+     "starts_at",
+     "ticket_price",
+     "total_seats",
+     "seats_available",
+     "is_bookable"
+    ],
+    "title": "EventResponse"
+   },
+   "EventSummary": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "venue": {
+      "type": "string",
+      "title": "Venue"
+     },
+     "category": {
+      "type": "string",
+      "title": "Category"
+     },
+     "starts_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Starts At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "code",
+     "name",
+     "venue",
+     "category",
+     "starts_at"
+    ],
+    "title": "EventSummary"
+   },
+   "EventUpdate": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "pattern": "^[A-Z0-9-]{3,32}$",
+      "title": "Code"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "venue": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Venue"
+     },
+     "category": {
+      "$ref": "#/components/schemas/Category"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "starts_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Starts At"
+     },
+     "ticket_price": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Ticket Price"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "code",
+     "name",
+     "venue",
+     "category",
+     "starts_at",
+     "ticket_price"
+    ],
+    "title": "EventUpdate",
+    "description": "PUT body: every editable field, and no seats (sending them is a 422)."
+   },
+   "EventWithSales": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "venue": {
+      "type": "string",
+      "title": "Venue"
+     },
+     "category": {
+      "type": "string",
+      "title": "Category"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "starts_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Starts At"
+     },
+     "ticket_price": {
+      "type": "string",
+      "title": "Ticket Price"
+     },
+     "total_seats": {
+      "type": "integer",
+      "title": "Total Seats"
+     },
+     "seats_available": {
+      "type": "integer",
+      "title": "Seats Available"
+     },
+     "is_bookable": {
+      "type": "boolean",
+      "title": "Is Bookable"
+     },
+     "seats_sold": {
+      "type": "integer",
+      "title": "Seats Sold"
+     },
+     "revenue": {
+      "type": "string",
+      "title": "Revenue"
+     },
+     "is_deleted": {
+      "type": "boolean",
+      "title": "Is Deleted"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "code",
+     "name",
+     "venue",
+     "category",
+     "description",
+     "starts_at",
+     "ticket_price",
+     "total_seats",
+     "seats_available",
+     "is_bookable",
+     "seats_sold",
+     "revenue",
+     "is_deleted"
+    ],
+    "title": "EventWithSales"
+   },
+   "LoginRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "maxLength": 254,
+      "minLength": 1,
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Password"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "LoginRequest"
+   },
+   "Page_BookingResponse_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/BookingResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "page": {
+      "type": "integer",
+      "title": "Page"
+     },
+     "page_size": {
+      "type": "integer",
+      "title": "Page Size"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "page",
+     "page_size",
+     "total"
+    ],
+    "title": "Page[BookingResponse]"
+   },
+   "Page_EventResponse_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/EventResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "page": {
+      "type": "integer",
+      "title": "Page"
+     },
+     "page_size": {
+      "type": "integer",
+      "title": "Page Size"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "page",
+     "page_size",
+     "total"
+    ],
+    "title": "Page[EventResponse]"
+   },
+   "Page_EventWithSales_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/EventWithSales"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "page": {
+      "type": "integer",
+      "title": "Page"
+     },
+     "page_size": {
+      "type": "integer",
+      "title": "Page Size"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "page",
+     "page_size",
+     "total"
+    ],
+    "title": "Page[EventWithSales]"
+   },
+   "RegisterRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "format": "email",
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "Password"
+     },
+     "full_name": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Full Name"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "email",
+     "password",
+     "full_name"
+    ],
+    "title": "RegisterRequest"
+   },
+   "SortOrder": {
+    "type": "string",
+    "enum": [
+     "starts_at",
+     "-starts_at",
+     "ticket_price",
+     "-ticket_price"
+    ],
+    "title": "SortOrder"
+   },
+   "UserResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "full_name": {
+      "type": "string",
+      "title": "Full Name"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "email",
+     "full_name",
+     "role",
+     "created_at"
+    ],
+    "title": "UserResponse"
+   },
+   "ValidationIssue": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Loc",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Msg",
+      "type": "string"
+     },
+     "type": {
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationIssue",
+    "type": "object"
+   },
+   "ProblemDetails": {
+    "description": "The body of every error response (RFC 9457), served as application/problem+json.",
+    "properties": {
+     "type": {
+      "title": "Type",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "integer"
+     },
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "request_id": {
+      "title": "Request Id",
+      "type": "string"
+     },
+     "errors": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/ValidationIssue"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Errors"
+     }
+    },
+    "required": [
+     "type",
+     "title",
+     "status",
+     "detail",
+     "code",
+     "request_id"
+    ],
+    "title": "ProblemDetails",
+    "type": "object"
+   }
+  },
+  "securitySchemes": {
+   "HTTPBearer": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  }
+ }
+}
