@@ -1,0 +1,18 @@
+# Keep secrets, local environments and build output out of the image's build context.
+.git
+**/.env
+**/.env.*
+!**/.env.example
+**/.venv
+**/node_modules
+**/__pycache__
+**/.mypy_cache
+**/.ruff_cache
+**/.pytest_cache
+**/.coverage
+**/*.egg-info
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+prompts
+docs

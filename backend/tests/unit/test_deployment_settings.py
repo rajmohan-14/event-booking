@@ -32,6 +32,12 @@ def test_frontend_dist_is_unset_by_default(monkeypatch: pytest.MonkeyPatch) -> N
     assert Settings(_env_file=None).frontend_dist is None
 
 
+def test_a_blank_frontend_dist_means_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    # .env.example ships FRONTEND_DIST= (blank) for local development.
+    monkeypatch.setenv("FRONTEND_DIST", "  ")
+    assert Settings(_env_file=None).frontend_dist is None
+
+
 def test_frontend_dist_accepts_a_build_folder(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
