@@ -39,6 +39,7 @@ def _make_admin(db_session: Session, registered: dict[str, Any]) -> None:
 
 
 def test_anonymous_request_is_not_authenticated(guarded_client: TestClient) -> None:
+    guarded_client.cookies.clear()  # anonymous: no Authorization header and no session cookie
     response = guarded_client.get(ADMIN_ONLY)
 
     assert response.status_code == 401

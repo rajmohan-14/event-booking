@@ -2,8 +2,10 @@
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from http.cookies import Morsel, SimpleCookie
 from typing import Any
 
+import httpx2
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 from sqlalchemy.orm import Session
@@ -73,3 +75,11 @@ def sign_in(client: TestClient, email: str, password: str = DEFAULT_PASSWORD) ->
     response = client.post("/api/auth/login", json={"email": email, "password": password})
     assert response.status_code == 200, response.text
     return bearer(response.json()["access_token"])
+
+
+def set_cookies(response: httpx2.Response) -> dict[str, Morsel[str]]:
+    """The cookies a response sets, by name, with their attributes (HttpOnly, Max-Age...)."""
+    jar: SimpleCookie = SimpleCookie()
+    for header in response.headers.get_list("set-cookie"):
+        jar.load(header)
+    return dict(jar)

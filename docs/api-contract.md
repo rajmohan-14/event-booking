@@ -8,15 +8,26 @@ Interactive docs are served by FastAPI at `/docs` (Swagger UI) and `/openapi.jso
 
 ## Authentication
 
-Protected endpoints require `Authorization: Bearer <access_token>`. The token is a JWT
-(HS256) with claims `sub` (user id), `iat` and `exp`, valid for 60 minutes. The user's role
-is loaded from the database on every request, not trusted from the token.
+Protected endpoints accept either credential (ADR-023):
+
+- **Browser:** the HttpOnly session cookie set by register and login. State-changing
+  requests (POST, PUT, PATCH, DELETE) made with it also need `X-CSRF-Token` (the CSRF
+  cookie's value) and, if the browser sends `Origin`, our own origin; otherwise
+  `403 CSRF_FAILED`. `POST /api/auth/logout` expires the cookies. Details and examples:
+  [`frontend-api-guide.md`](frontend-api-guide.md).
+- **API clients:** `Authorization: Bearer <access_token>`. If this header is present it
+  alone decides; the cookie is not consulted.
+
+The token is a JWT (HS256) with claims `sub` (user id), `iat` and `exp`, valid for 60
+minutes. The user's role is loaded from the database on every request, not trusted from the
+token.
 
 | Situation | Response |
 |---|---|
 | No `Authorization` header, or a scheme other than `Bearer` | `401 NOT_AUTHENTICATED` |
 | Token malformed, wrongly signed, expired, or for a user that no longer exists | `401 INVALID_TOKEN` |
 | Valid token, but the endpoint needs an admin | `403 ADMIN_REQUIRED` |
+| Cookie-authenticated write without a valid `X-CSRF-Token`, or from a foreign `Origin` | `403 CSRF_FAILED` |
 
 Every 401 carries `WWW-Authenticate: Bearer`.
 
@@ -59,20 +70,22 @@ Every error, including validation errors, 404s from unknown routes and unexpecte
 
 | Method | Path | Auth | Success | Error codes |
 |---|---|---|---|---|
-| `POST` | `/api/auth/register` | public | `201` `AuthResponse` | `422 VALIDATION_ERROR`, `422 EMAIL_DOMAIN_RESERVED`, `409 EMAIL_ALREADY_REGISTERED` |
-| `POST` | `/api/auth/login` | public | `200` `AuthResponse` | `422`, `401 INVALID_CREDENTIALS` |
+| `POST` | `/api/auth/register` | public | `201` `AuthResponse` + cookies | `422 VALIDATION_ERROR`, `422 EMAIL_DOMAIN_RESERVED`, `409 EMAIL_ALREADY_REGISTERED`, `403 CSRF_FAILED` (foreign `Origin`) |
+| `POST` | `/api/auth/login` | public | `200` `AuthResponse` + cookies | `422`, `401 INVALID_CREDENTIALS`, `403 CSRF_FAILED` (foreign `Origin`) |
+| `POST` | `/api/auth/logout` | user | `204`, cookies expired | `401`, `403 CSRF_FAILED` |
 | `GET` | `/api/auth/me` | user | `200` `User` | `401` |
+| `GET` | `/api/auth/cookie-names` | public | `200` the active cookie names | — |
 | `GET` | `/api/events` | user | `200` `Page<Event>` (upcoming only) | `401`, `422` |
 | `GET` | `/api/events/search` | user | `200` `Page<Event>` | `401`, `422` |
 | `GET` | `/api/events/{id}` | user | `200` `Event` | `401`, `404 EVENT_NOT_FOUND` |
-| `POST` | `/api/events` | admin | `201` `Event` | `401`, `403 ADMIN_REQUIRED`, `409 EVENT_CODE_TAKEN`, `422`, `422 EVENT_START_IN_PAST`, `422 EVENT_CODE_RESERVED` |
+| `POST` | `/api/events` | admin | `201` `Event` | `401`, `403 ADMIN_REQUIRED`, `403 CSRF_FAILED`, `409 EVENT_CODE_TAKEN`, `422`, `422 EVENT_START_IN_PAST`, `422 EVENT_CODE_RESERVED` |
 | `PUT` | `/api/events/{id}` | admin | `200` `Event` | as above, plus `404` |
-| `DELETE` | `/api/events/{id}` | admin | `204` | `401`, `403`, `404` |
+| `DELETE` | `/api/events/{id}` | admin | `204` | `401`, `403`, `404`, `422` |
 | `POST` | `/api/events/{id}/add-seats` | admin | `200` `Event` | `401`, `403`, `404`, `409 EVENT_ALREADY_STARTED`, `422` |
-| `POST` | `/api/events/{id}/book` | user | `201` `Booking` (`200` on idempotent replay) | `401`, `404`, `409 EVENT_ALREADY_STARTED`, `409 EVENT_SOLD_OUT`, `409 INSUFFICIENT_SEATS`, `422`, `422 IDEMPOTENCY_KEY_REUSED` |
+| `POST` | `/api/events/{id}/book` | user | `201` `Booking` (`200` on idempotent replay) | `401`, `403 CSRF_FAILED`, `404`, `409 EVENT_ALREADY_STARTED`, `409 EVENT_SOLD_OUT`, `409 INSUFFICIENT_SEATS`, `422`, `422 IDEMPOTENCY_KEY_REUSED` |
 | `GET` | `/api/bookings/me?view=upcoming\|past\|cancelled` | user | `200` `Page<Booking>` (no `view`: all, newest first) | `401`, `422` |
 | `GET` | `/api/bookings/{id}` | owner | `200` `Booking` | `401`, `403 NOT_BOOKING_OWNER`, `404 BOOKING_NOT_FOUND`, `422` |
-| `POST` | `/api/bookings/{id}/cancel` | owner | `200` `Booking` | `401`, `403 NOT_BOOKING_OWNER`, `404 BOOKING_NOT_FOUND`, `409 BOOKING_ALREADY_CANCELLED`, `409 EVENT_ALREADY_STARTED` |
+| `POST` | `/api/bookings/{id}/cancel` | owner | `200` `Booking` | `401`, `403 NOT_BOOKING_OWNER`, `403 CSRF_FAILED`, `404 BOOKING_NOT_FOUND`, `409 BOOKING_ALREADY_CANCELLED`, `409 EVENT_ALREADY_STARTED` |
 | `GET` | `/api/admin/events` | admin | `200` `Page<EventWithStats>` (includes past events) | `401`, `403`, `422` |
 | `GET` | `/api/admin/summary` | admin | `200` `AdminSummary` | `401`, `403` |
 | `GET` | `/health` | public | `200` liveness | — |
@@ -80,6 +93,8 @@ Every error, including validation errors, 404s from unknown routes and unexpecte
 
 The generated OpenAPI document (`/openapi.json`) lists, for every operation, exactly the
 error statuses and codes it returns; `tests/api/test_openapi_errors.py` keeps it honest.
+Every cookie-authenticated `POST`/`PUT`/`DELETE` above (including add-seats) can also return
+`403 CSRF_FAILED`.
 
 ## Request bodies
 

@@ -7,6 +7,7 @@ from typing import Any
 
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.api import admin, auth, bookings, events, health
 from app.api.docs import ProblemDetails
@@ -49,6 +50,10 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     # Middleware added last runs first: the request id must exist before access logging.
     app.add_middleware(AccessLogMiddleware)
     app.add_middleware(RequestIdMiddleware)
+    if settings.trusted_proxies:
+        # Added last, so it runs first: the scheme and client address are corrected before
+        # anything reads them - and only for requests that come from a configured proxy.
+        app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings.trusted_proxies)
     register_error_handlers(app)
 
     app.include_router(health.router)
@@ -63,7 +68,12 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
 API_DESCRIPTION = (
     "Every error is an RFC 9457 problem-details body (application/problem+json) with a "
     "stable `code` and the `request_id` of the request. Each operation lists the errors "
-    "it returns; any operation may also answer 500 INTERNAL_ERROR on an unexpected failure."
+    "it returns; any operation may also answer 500 INTERNAL_ERROR on an unexpected failure.\n\n"
+    "Authentication: browsers use the HttpOnly session cookie set by register and login "
+    "(names from GET /api/auth/cookie-names); POST, PUT, PATCH and DELETE made with it also "
+    "need the X-CSRF-Token header (the CSRF cookie's value). API clients send "
+    "Authorization: Bearer <access_token>, which needs no CSRF token. See "
+    "docs/frontend-api-guide.md."
 )
 
 

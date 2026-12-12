@@ -61,6 +61,13 @@ class UserResponse(BaseModel):
         return cls.model_validate(user)
 
 
+class CookieNamesResponse(BaseModel):
+    """The session cookie names this server uses (they depend on COOKIE_SECURE)."""
+
+    access_token: str
+    csrf_token: str
+
+
 class AuthResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"

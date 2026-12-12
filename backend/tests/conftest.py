@@ -96,8 +96,19 @@ def app(settings: Settings, clock: FixedClock) -> FastAPI:
 @pytest.fixture
 def client(app: FastAPI, clean_db: Engine) -> Iterator[TestClient]:
     # raise_server_exceptions=False: assert on the 500 response a real client would see.
-    with TestClient(app, raise_server_exceptions=False) as test_client:
+    # HTTPS, as in production: an HTTP client would drop the Secure session cookies.
+    with TestClient(
+        app, base_url="https://testserver", raise_server_exceptions=False
+    ) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def plain_http_client(settings: Settings, clean_db: Engine) -> Iterator[TestClient]:
+    """Local development over plain HTTP, with COOKIE_SECURE=false (no __Host- names)."""
+    app = create_app(settings.model_copy(update={"cookie_secure": False}))
+    with TestClient(app, base_url="http://testserver") as http_client:
+        yield http_client
 
 
 @pytest.fixture

@@ -11,6 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from app.api.csrf_protection import CsrfFailedError
 from app.api.deps import AdminRequiredError, NotAuthenticatedError
 from app.core.errors import AppError
 from app.core.tokens import InvalidTokenError
@@ -20,6 +21,9 @@ PROBLEM_SCHEMA_REF = {"$ref": "#/components/schemas/ProblemDetails"}
 
 AUTH_ERRORS: tuple[type[AppError], ...] = (NotAuthenticatedError, InvalidTokenError)
 ADMIN_ERRORS: tuple[type[AppError], ...] = (*AUTH_ERRORS, AdminRequiredError)
+# State-changing requests: a cookie-authenticated one also needs a valid CSRF token.
+WRITE_ERRORS: tuple[type[AppError], ...] = (*AUTH_ERRORS, CsrfFailedError)
+ADMIN_WRITE_ERRORS: tuple[type[AppError], ...] = (*ADMIN_ERRORS, CsrfFailedError)
 
 
 class ValidationIssue(BaseModel):

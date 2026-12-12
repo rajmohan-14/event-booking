@@ -77,6 +77,7 @@ def test_customers_cannot_create_events(
 
 
 def test_anonymous_users_cannot_create_events(client: TestClient) -> None:
+    client.cookies.clear()  # anonymous: no Authorization header and no session cookie
     assert client.post(EVENTS, json=event_payload()).status_code == 401
 
 

@@ -5,7 +5,7 @@ import uuid
 from fastapi import APIRouter, Response, status
 
 from app.api.deps import AdminUser, ClockDep, CurrentUser, EventServiceDep
-from app.api.docs import ADMIN_ERRORS, AUTH_ERRORS, problem_responses
+from app.api.docs import ADMIN_WRITE_ERRORS, AUTH_ERRORS, problem_responses
 from app.repositories.events import SortOrder
 from app.schemas.common import Page, PageQuery
 from app.schemas.events import (
@@ -81,7 +81,7 @@ def get_event(
     "",
     status_code=status.HTTP_201_CREATED,
     responses=problem_responses(
-        ADMIN_ERRORS, EventCodeTakenError, EventStartInPastError, EventCodeReservedError
+        ADMIN_WRITE_ERRORS, EventCodeTakenError, EventStartInPastError, EventCodeReservedError
     ),
 )
 def create_event(
@@ -95,7 +95,7 @@ def create_event(
 @router.put(
     "/{event_id}",
     responses=problem_responses(
-        ADMIN_ERRORS,
+        ADMIN_WRITE_ERRORS,
         EventNotFoundError,
         EventCodeTakenError,
         EventAlreadyStartedError,
@@ -118,7 +118,7 @@ def update_event(
 @router.delete(
     "/{event_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses=problem_responses(ADMIN_ERRORS, EventNotFoundError),
+    responses=problem_responses(ADMIN_WRITE_ERRORS, EventNotFoundError),
 )
 def delete_event(event_id: uuid.UUID, admin: AdminUser, service: EventServiceDep) -> Response:
     """Delete an event (admin only). It disappears from listings and cannot be booked;
@@ -130,7 +130,7 @@ def delete_event(event_id: uuid.UUID, admin: AdminUser, service: EventServiceDep
 
 @router.post(
     "/{event_id}/add-seats",
-    responses=problem_responses(ADMIN_ERRORS, EventNotFoundError, EventAlreadyStartedError),
+    responses=problem_responses(ADMIN_WRITE_ERRORS, EventNotFoundError, EventAlreadyStartedError),
 )
 def add_seats(
     event_id: uuid.UUID,

@@ -33,6 +33,7 @@ def test_returns_the_signed_in_users_profile(client: TestClient) -> None:
 def test_missing_credentials_are_not_authenticated(
     client: TestClient, headers: dict[str, str]
 ) -> None:
+    client.cookies.clear()  # anonymous: no Authorization header and no session cookie
     response = client.get(ME, headers=headers)
 
     assert response.status_code == 401

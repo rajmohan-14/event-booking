@@ -5,8 +5,10 @@ global at import time, so tests can build an app against the test database witho
 touching environment variables.
 """
 
+import ipaddress
 from functools import lru_cache
 from typing import Annotated, Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -31,15 +33,83 @@ class Settings(BaseSettings):
     # HS256 signing key (ADR-020). SecretStr keeps it out of logs and reprs.
     jwt_secret: SecretStr = SecretStr(DEVELOPMENT_JWT_SECRET)
     access_token_ttl_minutes: int = 60
+    # Session cookies are Secure (HTTPS only) unless turned off for local plain-HTTP
+    # development (ADR-023). Production refuses to turn it off.
+    cookie_secure: bool = True
 
     # NoDecode: read the raw env string ("a,b") and split it ourselves, instead of JSON.
-    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+    # Origins besides our own that may send cookie-authenticated writes (ADR-023), e.g. the
+    # Vite dev server's proxy, http://localhost:5173. Comma-separated in the environment.
+    trusted_origins: Annotated[list[str], NoDecode] = []
+    # The origin browsers use to reach the app, e.g. https://lumen.example.com. When set it
+    # IS the app's own origin for the Origin checks, whatever the request's Host or scheme;
+    # required in production, where the app usually sits behind a proxy (ADR-023).
+    public_origin: str | None = None
+    # Reverse proxies (IP addresses or networks) whose X-Forwarded-Proto and X-Forwarded-For
+    # the app believes. Empty: forwarded headers are ignored. Comma-separated.
+    trusted_proxies: Annotated[list[str], NoDecode] = []
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator("trusted_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):
-            return [origin.strip() for origin in value.split(",") if origin.strip()]
+            # An origin never ends in "/", but a configured one easily might.
+            return [o.strip().rstrip("/") for o in value.split(",") if o.strip()]
+        return value
+
+    @field_validator("public_origin", mode="before")
+    @classmethod
+    def _blank_public_origin_is_unset(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("public_origin")
+    @classmethod
+    def _bare_origin(cls, value: str | None) -> str | None:
+        """Scheme, host and optional port; nothing else. Returned in canonical form."""
+        if value is None:
+            return None
+        problem = "PUBLIC_ORIGIN must be an origin like https://lumen.example.com"
+        try:
+            parts = urlsplit(value)
+            port = parts.port  # raises for an invalid port
+        except ValueError as exc:
+            raise ValueError(problem) from exc
+        if (
+            parts.scheme not in ("http", "https")
+            or not parts.hostname
+            or parts.path.rstrip("/")
+            or parts.query
+            or parts.fragment
+            or "?" in value
+            or "#" in value
+            or parts.username is not None
+            or parts.password is not None
+        ):
+            raise ValueError(problem)
+        host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+        return f"{parts.scheme}://{host}" + (f":{port}" if port is not None else "")
+
+    @field_validator("trusted_proxies", mode="before")
+    @classmethod
+    def _split_proxies(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [entry.strip() for entry in value.split(",") if entry.strip()]
+        return value
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def _addresses_only(cls, value: list[str]) -> list[str]:
+        # No "*" and no host names: trusting everyone lets any client claim to be HTTPS,
+        # and a name can be re-pointed.
+        for entry in value:
+            try:
+                ipaddress.ip_network(entry, strict=False)
+            except ValueError as exc:
+                raise ValueError(
+                    f"TRUSTED_PROXIES entries must be IP addresses or networks, not {entry!r}"
+                ) from exc
         return value
 
     @field_validator("jwt_secret")
@@ -59,6 +129,24 @@ class Settings(BaseSettings):
                 "JWT_SECRET must be set to a real secret in production "
                 "(e.g. `python -c 'import secrets; print(secrets.token_urlsafe(48))'`)"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _secure_cookies_in_production(self) -> Self:
+        if self.environment == "production" and not self.cookie_secure:
+            raise ValueError("COOKIE_SECURE cannot be false in production")
+        return self
+
+    @model_validator(mode="after")
+    def _public_origin_in_production(self) -> Self:
+        if self.environment != "production":
+            return self
+        if self.public_origin is None:
+            raise ValueError(
+                "PUBLIC_ORIGIN must be set in production (e.g. https://lumen.example.com)"
+            )
+        if not self.public_origin.startswith("https://"):
+            raise ValueError("PUBLIC_ORIGIN must use https in production")
         return self
 
 

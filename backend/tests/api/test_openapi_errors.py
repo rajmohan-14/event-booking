@@ -17,15 +17,25 @@ from fastapi import FastAPI
 
 AUTH = {401: {"NOT_AUTHENTICATED", "INVALID_TOKEN"}}
 ADMIN = {**AUTH, 403: {"ADMIN_REQUIRED"}}
+# State-changing requests made with the session cookie also need a valid CSRF token (ADR-023).
+WRITE = {**AUTH, 403: {"CSRF_FAILED"}}
+ADMIN_WRITE = {**AUTH, 403: {"ADMIN_REQUIRED", "CSRF_FAILED"}}
 VALIDATION = {"VALIDATION_ERROR"}
 
 EXPECTED: dict[tuple[str, str], dict[int, set[str]]] = {
     ("post", "/api/auth/register"): {
+        403: {"CSRF_FAILED"},  # a foreign Origin (login CSRF)
         409: {"EMAIL_ALREADY_REGISTERED"},
         422: VALIDATION | {"EMAIL_DOMAIN_RESERVED"},
     },
-    ("post", "/api/auth/login"): {401: {"INVALID_CREDENTIALS"}, 422: VALIDATION},
+    ("post", "/api/auth/login"): {
+        401: {"INVALID_CREDENTIALS"},
+        403: {"CSRF_FAILED"},
+        422: VALIDATION,
+    },
     ("get", "/api/auth/me"): AUTH,
+    ("post", "/api/auth/logout"): WRITE,
+    ("get", "/api/auth/cookie-names"): {},  # public, no input: nothing to fail
     ("get", "/api/events"): {**AUTH, 422: VALIDATION},
     ("get", "/api/events/search"): {
         **AUTH,
@@ -33,25 +43,29 @@ EXPECTED: dict[tuple[str, str], dict[int, set[str]]] = {
     },
     ("get", "/api/events/{event_id}"): {**AUTH, 404: {"EVENT_NOT_FOUND"}, 422: VALIDATION},
     ("post", "/api/events"): {
-        **ADMIN,
+        **ADMIN_WRITE,
         409: {"EVENT_CODE_TAKEN"},
         422: VALIDATION | {"EVENT_START_IN_PAST", "EVENT_CODE_RESERVED"},
     },
     ("put", "/api/events/{event_id}"): {
-        **ADMIN,
+        **ADMIN_WRITE,
         404: {"EVENT_NOT_FOUND"},
         409: {"EVENT_CODE_TAKEN", "EVENT_ALREADY_STARTED"},
         422: VALIDATION | {"EVENT_START_IN_PAST", "EVENT_CODE_RESERVED"},
     },
-    ("delete", "/api/events/{event_id}"): {**ADMIN, 404: {"EVENT_NOT_FOUND"}, 422: VALIDATION},
+    ("delete", "/api/events/{event_id}"): {
+        **ADMIN_WRITE,
+        404: {"EVENT_NOT_FOUND"},
+        422: VALIDATION,
+    },
     ("post", "/api/events/{event_id}/add-seats"): {
-        **ADMIN,
+        **ADMIN_WRITE,
         404: {"EVENT_NOT_FOUND"},
         409: {"EVENT_ALREADY_STARTED"},
         422: VALIDATION,
     },
     ("post", "/api/events/{event_id}/book"): {
-        **AUTH,
+        **WRITE,
         404: {"EVENT_NOT_FOUND"},
         409: {"EVENT_SOLD_OUT", "INSUFFICIENT_SEATS", "EVENT_ALREADY_STARTED"},
         422: VALIDATION | {"IDEMPOTENCY_KEY_REUSED"},
@@ -65,7 +79,7 @@ EXPECTED: dict[tuple[str, str], dict[int, set[str]]] = {
     },
     ("post", "/api/bookings/{booking_id}/cancel"): {
         **AUTH,
-        403: {"NOT_BOOKING_OWNER"},
+        403: {"NOT_BOOKING_OWNER", "CSRF_FAILED"},
         404: {"BOOKING_NOT_FOUND"},
         409: {"BOOKING_ALREADY_CANCELLED", "EVENT_ALREADY_STARTED"},
         422: VALIDATION,
@@ -112,7 +126,9 @@ def test_documented_error_statuses_match_reality(
     assert set(errors) == set(EXPECTED[(method, path)])
 
 
-@pytest.mark.parametrize(("method", "path"), sorted(EXPECTED))
+@pytest.mark.parametrize(
+    ("method", "path"), sorted(op for op, errors in EXPECTED.items() if errors)
+)
 def test_each_error_names_its_codes_and_uses_problem_details(
     spec: dict[str, Any], method: str, path: str
 ) -> None:

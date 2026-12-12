@@ -58,6 +58,7 @@ def test_search_is_not_captured_by_the_event_detail_route(
 
 
 def test_search_requires_sign_in(client: TestClient) -> None:
+    client.cookies.clear()  # anonymous: no Authorization header and no session cookie
     assert client.get(SEARCH).status_code == 401
 
 

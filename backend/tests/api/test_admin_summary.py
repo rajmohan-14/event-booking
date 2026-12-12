@@ -127,4 +127,5 @@ def test_customers_cannot_see_the_summary(client: TestClient) -> None:
 
 
 def test_requires_sign_in(client: TestClient) -> None:
+    client.cookies.clear()  # anonymous: no Authorization header and no session cookie
     assert client.get(SUMMARY).status_code == 401
