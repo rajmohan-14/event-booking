@@ -1,0 +1,327 @@
+# FRONTEND DESIGN BRIEF — LUMEN
+## Build a premium, award-worthy event discovery and ticket booking experience
+
+You are now acting as a world-class Product Designer, Design Engineer and Senior React Developer.
+
+We are building the frontend for the Incubyte Event Ticket Booking System assessment.
+
+I do NOT want a typical student project, generic SaaS dashboard, AI-generated template, or basic CRUD interface.
+
+I want a sophisticated, visually distinctive and professionally engineered product that makes an excellent first impression on technical evaluators.
+
+The product concept is:
+
+**LUMEN — The Art of Being There**
+
+LUMEN is a premium event discovery and ticketing platform where people discover concerts, conferences, theatre performances, sports events and cultural experiences.
+
+The design should feel like an established digital product with a distinctive brand identity.
+
+# 1. Core design philosophy
+
+Take inspiration from:
+- Premium editorial websites.
+- Modern cultural magazines.
+- High-end concert discovery platforms.
+- Contemporary digital ticketing experiences.
+- Thoughtful Swiss-inspired typography and layouts.
+
+Do NOT copy an existing website.
+
+Avoid:
+- Generic purple gradients.
+- Excessive glassmorphism.
+- Random glowing effects.
+- Repetitive rounded rectangular cards.
+- Excessive pill-shaped buttons.
+- Generic dashboard templates.
+- Unnecessary animations.
+- Emoji-based icons.
+- AI-looking decorative elements.
+- Inconsistent spacing and typography.
+
+Every design decision must have a purpose.
+
+# 2. Visual identity
+
+Brand: LUMEN
+
+Tagline: The Art of Being There.
+
+Use an editorial-inspired visual system.
+
+Suggested palette:
+- Ink: #11110F
+- Ivory: #F3F0E8
+- Acid Lime: #D6FF4F
+- Muted Lavender: #B9A7E8
+- Terracotta: #C86B4A
+
+Use a sophisticated combination of light and dark surfaces.
+
+Typography:
+- Space Grotesk for prominent headings.
+- Inter for body text.
+- An editorial serif accent where appropriate.
+
+Use large typography, intentional whitespace, strong alignment and carefully composed imagery.
+
+Create reusable design tokens for:
+- Colors.
+- Typography.
+- Spacing.
+- Border radius.
+- Shadows.
+- Transitions.
+- Breakpoints.
+
+# 3. Landing page
+
+The landing page must create an immediate visual impression.
+
+Design:
+- Minimal, distinctive navigation.
+- LUMEN brand identity.
+- Large editorial hero section.
+- Cinematic featured event image.
+- Strong headline: "Life happens outside the screen."
+- Supporting text: "Discover experiences worth remembering."
+- Prominent event discovery search.
+- Featured events.
+- Upcoming this week.
+- Explore by category.
+- Carefully curated event grid.
+- Editorial promotional sections.
+- Sophisticated footer.
+
+Avoid putting everything inside cards.
+
+Use asymmetric layouts and varied image proportions.
+
+# 4. Event discovery
+
+Create a visually rich discovery experience.
+
+Requirements:
+- Search by event name.
+- Filter by venue.
+- Filter by category.
+- Date range filtering.
+- Price range filtering.
+- Sorting.
+- Pagination.
+- Loading states.
+- Empty states.
+- Error states.
+
+Event cards should communicate:
+- Event image.
+- Event name.
+- Date.
+- Venue.
+- Category.
+- Ticket price.
+- Availability.
+
+Use an editorial grid rather than repetitive dashboard cards.
+
+The search and filtering must connect to the actual backend API. Do not implement fake frontend-only filtering.
+
+# 5. Event details
+
+Create a premium event detail page.
+
+Include:
+- Large event image.
+- Event title.
+- Category.
+- Venue.
+- Date and time.
+- Description.
+- Ticket price.
+- Remaining availability.
+- Quantity selector.
+- Booking action.
+
+Make booking availability visually clear.
+
+Disable booking for sold-out or already-started events.
+
+Handle loading, errors and successful bookings correctly.
+
+# 6. Booking experience
+
+The booking flow must be exceptionally polished.
+
+Include:
+- Ticket quantity selector.
+- Booking summary.
+- Total price.
+- Loading state.
+- Success confirmation.
+- Meaningful error messages.
+
+Prevent accidental repeated submissions.
+
+Respect backend idempotency behavior.
+
+Do not pretend a booking succeeded before the backend confirms it.
+
+After successful booking, display a beautiful digital ticket containing:
+- Booking reference.
+- Event name.
+- Event date.
+- Venue.
+- Number of tickets.
+- Total price.
+- QR code or unique ticket representation.
+
+The ticket must use actual booking data.
+
+# 7. Customer account
+
+Create:
+- Registration.
+- Login.
+- My Bookings.
+- Upcoming bookings.
+- Past bookings.
+- Cancelled bookings.
+- Booking details.
+- Cancellation confirmation.
+
+Use elegant form validation and clear error messages.
+
+Only display cancellation actions when the backend says cancellation is allowed.
+
+# 8. Admin experience
+
+Create a separate professional admin interface.
+
+Include:
+- Event management.
+- Create event.
+- Update event.
+- Delete/archive event.
+- Add seats.
+- Booking statistics.
+- Event capacity.
+- Revenue summaries.
+
+Use charts only when they communicate useful information.
+
+Never invent analytics data.
+
+# 9. Interaction design
+
+Every interaction must be intentional.
+
+Implement:
+- Smooth but restrained transitions.
+- Button hover and active states.
+- Skeleton loaders.
+- Toast notifications.
+- Confirmation dialogs.
+- Responsive navigation.
+- Accessible form controls.
+- Keyboard navigation.
+- Clear disabled states.
+- Proper focus indicators.
+
+Use animations selectively. Prioritize responsiveness and accessibility.
+
+# 10. Technical implementation
+
+Technology:
+- React.
+- TypeScript.
+- Tailwind CSS.
+- React Router.
+- TanStack Query.
+- React Hook Form.
+- Zod.
+
+Engineering requirements:
+- Reusable components.
+- Feature-based organization.
+- Strong TypeScript typing.
+- Centralized API client.
+- Centralized authentication handling.
+- Proper loading and error handling.
+- Environment-based API configuration.
+- No unnecessary prop drilling.
+- No giant components.
+- No duplicated API logic.
+- No hardcoded fake booking results.
+
+Connect to the actual FastAPI backend and follow its API contract.
+
+Do not assume endpoints or response structures. Inspect the backend implementation and OpenAPI schema first.
+
+If something is unavailable, identify the dependency rather than inventing a response.
+
+# 11. Responsive design
+
+The application must be excellent on:
+- Desktop.
+- Laptop.
+- Tablet.
+- Mobile.
+
+Design mobile layouts intentionally rather than merely shrinking desktop layouts.
+
+# 12. Quality assurance
+
+After implementation:
+- Verify every route.
+- Test every form.
+- Test authentication states.
+- Test event search.
+- Test combined filters.
+- Test booking.
+- Test cancellation.
+- Test admin authorization.
+- Test loading and error states.
+- Check mobile responsiveness.
+- Check accessibility.
+- Remove unused components and dependencies.
+- Verify there are no TypeScript errors or browser console errors.
+
+# 13. Strict execution workflow
+
+Do not generate the entire frontend in one response.
+
+First:
+1. Inspect the existing repository.
+2. Inspect the backend API contract.
+3. Propose the complete frontend information architecture.
+4. Propose the page hierarchy.
+5. Define the design system.
+6. Show the component hierarchy.
+7. Explain the implementation plan.
+
+Then implement incrementally.
+
+For every implementation step:
+- Mention exact file paths.
+- Explain the purpose of each component.
+- Provide complete code.
+- Explain important technical decisions.
+- Run appropriate checks.
+- Verify the result before proceeding.
+
+Do not overwrite existing backend files.
+
+Do not break working functionality.
+
+# Final design requirement
+
+Imagine the evaluator opens LUMEN for the first time.
+
+The landing page should immediately feel like a professionally designed event-discovery product.
+
+The visual quality should be memorable, but every interaction must work.
+
+I want a product that combines excellent design, usability, engineering quality and consistency.
+
+**Do not start coding until you have presented the complete design strategy and I have approved it.**
