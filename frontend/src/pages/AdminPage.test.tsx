@@ -205,3 +205,93 @@ describe('admin area', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This event has already started.'))
   })
 })
+
+/**
+ * The server keeps every event on its own side of the DEMO- line (ADR-024): a demo event keeps
+ * a DEMO- code, and an ordinary event can never take one. The edit form must apply the same
+ * rule for the event being edited, or no seeded demo event could be edited at all.
+ */
+describe('editing event codes and the DEMO- namespace', () => {
+  const future = new Date(Date.now() + 9 * 86400_000).toISOString()
+
+  function editing(event: ReturnType<typeof makeEvent>) {
+    adminData()
+    const sent: Record<string, unknown>[] = []
+    server.use(
+      http.get(`/api/events/${event.id}`, () => HttpResponse.json(event)),
+      http.put(`/api/events/${event.id}`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>
+        sent.push(body)
+        return HttpResponse.json({ ...event, ...body })
+      }),
+    )
+    renderApp(`/admin/events/${event.id}/edit`)
+    return { sent, user: userEvent.setup() }
+  }
+
+  async function replace(user: ReturnType<typeof userEvent.setup>, label: string, value: string) {
+    const field = await screen.findByLabelText(label)
+    await user.clear(field)
+    await user.type(field, value)
+  }
+
+  it('edits a demo event that keeps its DEMO- code', async () => {
+    const demo = makeEvent({ code: 'DEMO-JAZZ-TERRACE', starts_at: future })
+    const { sent, user } = editing(demo)
+
+    await replace(user, 'Name', 'Jazz on the Roof')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved Jazz on the Roof (DEMO-JAZZ-TERRACE)')
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ code: 'DEMO-JAZZ-TERRACE', name: 'Jazz on the Roof' })
+  })
+
+  it('moves a demo event to another DEMO- code', async () => {
+    const demo = makeEvent({ code: 'DEMO-JAZZ-TERRACE', starts_at: future })
+    const { sent, user } = editing(demo)
+
+    await replace(user, 'Event code', 'DEMO-JAZZ-ROOF')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('(DEMO-JAZZ-ROOF)')
+    expect(sent[0]).toMatchObject({ code: 'DEMO-JAZZ-ROOF' })
+  })
+
+  it('stops a demo event from leaving DEMO- before anything is sent', async () => {
+    const demo = makeEvent({ code: 'DEMO-JAZZ-TERRACE', starts_at: future })
+    const { sent, user } = editing(demo)
+
+    await replace(user, 'Event code', 'JAZZ-ROOF')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByText('This is a demo event, so its code must start with DEMO-.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Event code')).toHaveAttribute('aria-invalid', 'true')
+    expect(sent).toHaveLength(0)
+  })
+
+  it('stops an ordinary event from taking a DEMO- code before anything is sent', async () => {
+    const ordinary = makeEvent({ code: 'JAZZ-2027', starts_at: future })
+    const { sent, user } = editing(ordinary)
+
+    await replace(user, 'Event code', 'DEMO-JAZZ')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByText('Codes starting with DEMO- are reserved for demo events.')).toBeInTheDocument()
+    expect(sent).toHaveLength(0)
+  })
+
+  it('refuses a DEMO- code for a new event before anything is sent', async () => {
+    adminData()
+    let posted = false
+    server.use(http.post('/api/events', () => ((posted = true), HttpResponse.json({}, { status: 201 }))))
+    renderApp('/admin/events/new')
+    const user = userEvent.setup()
+
+    await user.type(await screen.findByLabelText('Event code'), 'DEMO-PARTY')
+    await user.click(screen.getByRole('button', { name: 'Create event' }))
+
+    expect(await screen.findByText('Codes starting with DEMO- are reserved for demo events.')).toBeInTheDocument()
+    expect(posted).toBe(false)
+  })
+})
