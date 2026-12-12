@@ -60,15 +60,14 @@ describe('signing in', () => {
     loginSucceeds()
     renderApp('/login')
     const user = userEvent.setup()
-    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument()
-
-    await user.type(screen.getByLabelText('Email'), 'raj@example.com')
+    await user.type(await screen.findByLabelText('Email'), 'raj@example.com')
     await user.type(screen.getByLabelText('Password'), 'pw')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
     expect(await screen.findByRole('button', { name: 'Sign out' })).toBeInTheDocument()
     expect(screen.getByText('Raj Mohan')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'My bookings' })).toBeInTheDocument()
   })
 
   it('updates the header after registering, too', async () => {
