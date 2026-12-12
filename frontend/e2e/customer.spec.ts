@@ -36,7 +36,7 @@ test('a visitor registers, finds an event, books, sees and cancels the booking, 
 
   // Sign out, then sign back in and land where we wanted to go.
   await page.getByRole('button', { name: 'Sign out' }).click()
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
   await page.goto('/bookings?view=cancelled')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(PASSWORD)
