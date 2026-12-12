@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router'
 import { RedirectIfSignedIn, RequireAuth } from './auth/guards'
 import { AppLayout } from './layouts/AppLayout'
+import { EventDetailPage } from './pages/EventDetailPage'
 import { EventsPage } from './pages/EventsPage'
 import { LandingPage } from './pages/LandingPage'
 import { LoginPage } from './pages/LoginPage'
@@ -33,6 +34,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <EventsPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: '/events/:id',
+        element: (
+          <RequireAuth>
+            <EventDetailPage />
           </RequireAuth>
         ),
       },

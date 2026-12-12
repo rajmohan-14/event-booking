@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { events } from '../api/endpoints'
+import { keys } from '../api/queryKeys'
 import { Button } from '../components/Button'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { Pagination } from '../components/Pagination'
@@ -18,7 +19,7 @@ export function EventsPage() {
   const filtered = hasFilters(filters)
 
   const query = useQuery({
-    queryKey: ['events', filtered ? toSearch(filters, page, PAGE_SIZE) : { page }],
+    queryKey: [...keys.events, filtered ? toSearch(filters, page, PAGE_SIZE) : { page }],
     // No filters: the plain list of upcoming events. Any filter: the search endpoint.
     queryFn: () =>
       filtered ? events.search(toSearch(filters, page, PAGE_SIZE)) : events.list({ page, page_size: PAGE_SIZE }),
