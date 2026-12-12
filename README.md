@@ -6,6 +6,29 @@ Customers browse upcoming events, filter them, book tickets and cancel bookings.
 
 ![Event discovery](docs/screenshots/03-event-discovery.png)
 
+## Live demo
+
+The app is deployed on Render's free plan:
+
+| What | Link |
+|---|---|
+| App | https://lumen-0tc4.onrender.com |
+| Interactive API docs | https://lumen-0tc4.onrender.com/docs |
+| Health check | https://lumen-0tc4.onrender.com/health/ready |
+
+Sign in with the public demo accounts listed under [Run it locally](#run-it-locally), or register your own.
+
+**Checked on the live site** after deploying on 12 Dec 2026:
+- registration and login
+- HttpOnly `__Host-` session cookies, and writes refused without the CSRF token
+- search, booking and cancellation, with the seat count dropping and coming back
+- My Bookings
+- admin create, edit, add seats and delete
+- direct links and page refreshes
+- the shipped frontend files contain no secrets
+
+**This free hosting isn't permanent.** After the service has been idle, Render warns that requests can be delayed by 50 seconds or more while it wakes up. The free database expires 30 days after it was created, so after that, run the app locally as described below. How the deployment works is explained in [`docs/deploy-render.md`](docs/deploy-render.md).
+
 ## Features
 
 **Every requirement in the assessment PDF**
@@ -51,7 +74,8 @@ frontend/src/
 | Database | PostgreSQL 16 |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router, TanStack Query, React Hook Form, Zod |
 | Tests | pytest with pytest-cov, Vitest with Testing Library and MSW, Playwright |
-| Tooling | Ruff, mypy (strict), ESLint, Docker Compose (database), GitHub Actions |
+| Tooling | Ruff, mypy (strict), ESLint, Docker Compose (local database), GitHub Actions |
+| Deployment | One Docker image on Render: FastAPI serves the API and the built React app from the same origin, with a Render PostgreSQL database |
 
 Each major decision, with the alternatives considered and the trade-offs, is recorded in [`docs/decisions.md`](docs/decisions.md) (ADR-001 to ADR-024). The schema is in [`docs/database.md`](docs/database.md).
 
@@ -120,6 +144,7 @@ These passwords are public by design. The demo domain is reserved, so nobody can
 | `TRUSTED_ORIGINS` | Extra origins allowed to send cookie-authenticated writes, such as the Vite dev server | empty |
 | `PUBLIC_ORIGIN` | The app's public HTTPS origin. Required in production. | empty |
 | `TRUSTED_PROXIES` | Reverse proxies whose forwarded headers are believed | empty |
+| `FRONTEND_DIST` | A built frontend folder for the API to serve on its own origin. Used in the Docker image; leave empty locally, where Vite serves the app | empty |
 
 Production deployment settings are explained in [`docs/deployment-security.md`](docs/deployment-security.md).
 
@@ -144,11 +169,11 @@ The test suite builds its database with the same migrations.
 | Frontend types, lint and build | `npm run typecheck && npm run lint && npm run build` |
 | End-to-end tests (backend running as above, after `seed-demo`) | `npx playwright install chromium && npm run test:e2e` |
 
-**Latest results** (commit `80b821b`, run locally and in GitHub Actions):
+**Latest results** (GitHub Actions on `main` at `2db806e`, after the deployment changes):
 
 | Suite | Result |
 |---|---|
-| Backend | 565 passed, 98% coverage |
+| Backend | 599 passed, 98% coverage |
 | Backend browser tests | 4 passed |
 | Frontend | 92 passed |
 | End-to-end | 5 passed |
@@ -175,14 +200,18 @@ Captured from the running app (local backend with the demo seed, plus the Vite d
 - [`docs/api-contract.md`](docs/api-contract.md): the API contract. The running server also serves `/docs` and `/openapi.json`.
 - [`docs/decisions.md`](docs/decisions.md): the engineering decision log.
 - [`docs/database.md`](docs/database.md): schema, constraints and indexes.
+- [`docs/deploy-render.md`](docs/deploy-render.md): the Render deployment, its environment, the public demo and the free-plan limits.
 - [`docs/deployment-security.md`](docs/deployment-security.md): public origin, proxies and the production checklist.
 - [`docs/test-report.md`](docs/test-report.md): test results.
 
 ## Known limitations
 
 - **JWTs can't be revoked.** Logout clears the browser's cookies, but a copied token stays valid until it expires (60 minutes). There are no refresh tokens.
-- **No Docker image for the app.** Docker Compose runs only PostgreSQL; the backend and frontend run as shown above. The app isn't deployed.
-- **The demo seed has two limits on a shared demo.** Events created through the demo admin account aren't removed by a reset. A real customer's booking on a demo event blocks resets until it's handled (ADR-024).
+- **The live demo runs on free hosting.**
+  - The web service sleeps when idle, so the first request afterwards is slow while it starts up again.
+  - The free PostgreSQL database expires 30 days after it was created unless it's upgraded to a paid plan.
+- **The demo credentials are public and meant only for evaluation.** Anyone can use the demo admin account. The demo data is reset whenever the service starts, but a reset doesn't remove events created through the demo admin account. A real customer's booking on a demo event blocks resets until it's handled (ADR-024).
+- **The app's Docker image is built only by Render.** Locally, Docker Compose runs just PostgreSQL, and the image wasn't built in the environment used during development.
 - **Frontend code coverage isn't measured.**
 
 ## My AI Usage
@@ -203,7 +232,8 @@ I used **Claude** (Anthropic) through the Claude app, in one long conversation f
   - the frontend design brief (LUMEN) and its refinements
 - **Implementation.** Claude wrote the code, tests, migrations and documentation test-first in red/green steps. It ran every suite against a real PostgreSQL 16 in its own workspace and made the commits. Each commit carries `Co-authored-by: Claude <noreply@anthropic.com>`.
 - **GitHub.** Claude also pushed the commits, opened the pull requests, and created the GitHub repository through the Claude app's built-in browser.
-- **Review.** The first three backend slices (auth, events, bookings) were merged into `main` by Claude, without pull requests, after it reported the results to me. From 11 Dec evening I asked for every change to go through a pull request (PRs #1 to #4). For each one I set the review checks: the actual diff, edge cases, ownership and reset safety, API docs against real behaviour, secrets and generated files. Claude ran those checks and reported back, and it merged each PR only after my explicit approval.
+- **Deployment.** I chose Render, the public demo accounts and the free plan. Claude prepared the deployment test-first (PR #6). After I approved the merge and signed in to Render myself, Claude created the Blueprint in the Claude app's built-in browser and checked the live site in that browser.
+- **Review.** The first three backend slices (auth, events, bookings) were merged into `main` by Claude, without pull requests, after it reported the results to me. From 11 Dec evening I asked for every change to go through a pull request (PRs #1 to #6). For each one I set the review checks: the actual diff, edge cases, ownership and reset safety, API docs against real behaviour, secrets and generated files. Claude ran those checks and reported back, and it merged each PR only after my explicit approval.
 
 ### How the output was checked
 

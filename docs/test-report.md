@@ -6,6 +6,27 @@ Every number below was copied from a real run. Local runs and GitHub Actions run
 - **Local runs:** 12 Dec 2026, 16:09–16:13 IST, in Claude's cloud workspace. PostgreSQL 16.15 (`max_connections=200`), Python 3.13.18, Google Chrome 158.
 - **CI runs:** GitHub Actions on PR #4, run [48955809291](https://github.com/rajmohan-14/event-booking/actions/runs/48955809291), 12 Dec 2026, 14:36–14:38 IST. PostgreSQL `postgres:16-alpine`, Playwright's own Chromium.
 
+## After the deployment changes (`main` at `2db806e`)
+
+PR #6 added the Render deployment: the API serves the built app, Render's database URL is accepted, and a Dockerfile, start script and Blueprint were added. It also added 34 backend tests.
+
+**GitHub Actions** on `main` at `2db806e`, run [48997840695](https://github.com/rajmohan-14/event-booking/actions/runs/48997840695):
+
+| Job | Result |
+|---|---|
+| Backend (lint, types, tests) | success: 599 passed, 98% coverage, `mypy` clean on 111 files |
+| Browser (CSRF in Chromium) | success: 4 passed |
+| Frontend (types, lint, tests, build) | success: 92 passed |
+| End-to-end (real backend, Chromium) | success: 5 passed |
+
+**Run locally** on the PR's head `1c1e7b3`, which has the same code as `2db806e`:
+- 599 backend tests passed.
+- The 5 end-to-end tests passed against the single-origin build, with the installed backend serving the production frontend and using `__Host-` cookies.
+
+**Not run locally:** a Docker build of the image. The development environment could not download base images from Docker Hub, so Render built the image for the first time when it deployed.
+
+The sections below are the detailed report for `80b821b`, before the deployment changes.
+
 ## Summary
 
 | Suite | What it covers | Local | GitHub CI |
