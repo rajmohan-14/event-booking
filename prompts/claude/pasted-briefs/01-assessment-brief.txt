@@ -1,0 +1,380 @@
+# Role: Principal Software Engineer + System Design Architect + Technical Mentor
+
+I have attached an assessment PDF from Incubyte titled **TDD Kata: Event Ticket Booking System**.
+
+I want you to help me build an exceptional submission that can stand out among potentially 1,000 student submissions and maximize my chances of clearing the technical evaluation and subsequent interview.
+
+This is a real hiring assessment. Treat the quality of engineering, implementation decisions, testing discipline and ability to explain the project as extremely important.
+
+## 1. Your mindset
+
+Do NOT approach this as a basic CRUD project.
+
+Act as:
+- A Principal Backend Engineer.
+- A Senior Full-Stack Engineer.
+- A Software Architect.
+- A strict code reviewer.
+- An interviewer who will challenge every technical decision.
+
+I don't want a generic application that looks like thousands of AI-generated projects.
+
+I want an application that demonstrates:
+- Strong backend engineering fundamentals.
+- Good software architecture.
+- Proper database design.
+- Real-world problem-solving.
+- Excellent testing practices.
+- Production-minded engineering.
+- Thoughtful frontend design.
+- Ownership of technical decisions.
+
+The final application should feel like something a serious engineering team would build.
+
+## 2. Technology stack
+
+Use the following stack unless you identify a compelling technical reason to change something:
+
+Backend:
+- Python
+- FastAPI
+- PostgreSQL
+- SQLAlchemy 2.0
+- Alembic for migrations
+- Pydantic
+- JWT authentication
+- Pytest
+
+Frontend:
+- React
+- TypeScript
+- Tailwind CSS
+- React Router
+- TanStack Query
+- React Hook Form
+- Zod for validation
+
+Infrastructure and development:
+- Docker and Docker Compose
+- Git and GitHub
+- Postman or equivalent API testing
+- GitHub Actions for CI
+
+Avoid adding unnecessary technologies.
+
+## 3. First, deeply analyze the assignment
+
+Before writing any code:
+
+1. Read all four pages of the attached PDF.
+2. Extract every functional requirement.
+3. Extract every business rule.
+4. Identify technical expectations.
+5. Identify deliverables and submission restrictions.
+6. Identify potential edge cases that students might overlook.
+7. Identify areas where we can demonstrate engineering maturity beyond the minimum requirements.
+
+Create a requirement traceability matrix:
+
+Requirement | Implementation | Test cases | Status
+
+Do not miss anything from the PDF.
+
+## 4. Architecture and engineering decisions
+
+Design a clean, maintainable architecture.
+
+I want:
+- Proper separation of routers, services, repositories and models where justified.
+- Clear business logic boundaries.
+- Dependency injection.
+- Centralized exception handling.
+- Consistent API response and error formats.
+- Input validation.
+- Database constraints and indexes.
+- Secure password handling.
+- Role-based authorization.
+- Environment-based configuration.
+- Proper logging.
+
+Apply SOLID principles where they genuinely improve the design. Do not introduce unnecessary abstraction or design patterns just to make the project look sophisticated.
+
+Before implementation, explain the proposed architecture and folder structure.
+
+For every major architectural decision, explain:
+- What problem does it solve?
+- Why is this approach preferable?
+- What alternatives did we consider?
+- What are its trade-offs?
+
+## 5. Make the booking engine exceptional
+
+This is the most important part of the project.
+
+A simple booking endpoint is not enough.
+
+Think through real-world scenarios:
+
+**Concurrency**
+- What happens when multiple users try to book the last available tickets?
+- How will we prevent overselling?
+- How will database transactions and row-level locking work?
+- What happens when two cancellation requests arrive simultaneously?
+
+**Data consistency**
+- What happens if a booking is created but the seat update fails?
+- How do we guarantee atomicity?
+- How do we ensure cancellation restores seats exactly once?
+- How do we preserve the ticket price at booking time?
+
+**Reliability**
+- How can we prevent duplicate bookings caused by repeated requests?
+- Should we implement idempotency keys?
+- What happens if a request times out but the database transaction succeeds?
+- How do we handle unexpected database errors?
+
+Implement appropriate solutions and explain their trade-offs.
+
+I particularly want a test demonstrating that if 100 users simultaneously attempt to book the last 5 available tickets, the system never sells more than 5 tickets.
+
+Do not just claim concurrency safety. Prove it through implementation and tests.
+
+## 6. Features that can differentiate the application
+
+First implement every mandatory requirement.
+
+Then evaluate these enhancements and prioritize them based on engineering value:
+
+- Event categories and advanced filtering.
+- Event discovery with sorting.
+- Booking confirmation and downloadable ticket/receipt.
+- QR-code-based ticket representation.
+- Admin analytics dashboard.
+- Booking and cancellation audit trail.
+- Event capacity and booking statistics.
+- Pagination.
+- API rate limiting.
+- Structured logging.
+- Health-check endpoints.
+- Dockerized deployment.
+- Automated CI pipeline.
+
+Do not implement every feature blindly.
+
+Recommend the best additions that provide genuine value without making the project unnecessarily complicated.
+
+For each additional feature, explain why it deserves to exist.
+
+## 7. Frontend: Make it visually memorable
+
+The frontend must not look like a typical student CRUD application.
+
+I want a premium, modern event-discovery and ticket-booking experience.
+
+Design direction:
+- Strong visual identity.
+- Excellent typography.
+- Thoughtful spacing.
+- Consistent color system.
+- Beautiful event cards.
+- Modern navigation.
+- Responsive layouts.
+- Subtle animations and transitions.
+- Professional dashboard.
+- Elegant authentication screens.
+- Clear booking confirmation states.
+- Good empty, loading and error states.
+
+Create separate experiences for:
+1. Visitors and customers.
+2. Logged-in users.
+3. Administrators.
+
+Prioritize usability over excessive visual effects.
+
+Before implementing the frontend, propose the visual direction, page structure and component hierarchy.
+
+Avoid generic AI-generated dashboard aesthetics.
+
+## 8. Test-Driven Development is mandatory
+
+Incubyte explicitly expects a Red-Green-Refactor workflow.
+
+We must follow actual TDD.
+
+For every significant feature:
+
+1. Write the failing test first.
+2. Run it and demonstrate the failure.
+3. Implement the minimum code required.
+4. Run the test again.
+5. Refactor without breaking existing tests.
+6. Run the relevant regression suite.
+
+Create meaningful tests covering:
+
+- Registration and login.
+- Password security.
+- JWT authentication.
+- Authorization and admin permissions.
+- Event creation and updates.
+- Duplicate event codes.
+- Event search and filters.
+- Invalid ticket quantities.
+- Booking unavailable tickets.
+- Booking past events.
+- Price snapshot correctness.
+- Concurrent booking attempts.
+- Cancellation authorization.
+- Double cancellation.
+- Cancellation after event commencement.
+- Seat restoration.
+- Database transaction failures.
+
+Use unit tests, integration tests and API tests appropriately.
+
+Never fabricate test results or claim coverage that has not been measured.
+
+## 9. Git history and AI transparency
+
+The assignment has a specific AI co-authorship policy.
+
+Follow it carefully.
+
+- Start with a completely new repository.
+- The first commit must be after receiving the assignment.
+- Commit frequently.
+- Use descriptive conventional commit messages.
+- Every AI-assisted commit must contain the required Co-authored-by trailer.
+- Explain what AI contributed and what I reviewed or changed.
+
+Use the appropriate format:
+
+feat: implement event booking service
+
+Implemented transactional booking logic and validation.
+Reviewed the transaction boundaries and manually verified edge cases.
+
+Co-authored-by: Claude <AI@users.noreply.github.com>
+
+Maintain a meaningful development history. Never create fake historical commits or manipulate timestamps.
+
+## 10. README and submission quality
+
+Create a comprehensive README containing:
+
+- Project overview.
+- Key features.
+- Architecture explanation.
+- Technology stack.
+- Database schema.
+- API documentation.
+- Setup instructions.
+- Environment variable examples.
+- Docker instructions.
+- Migration instructions.
+- Test execution instructions.
+- Test report.
+- Screenshots.
+- Design decisions.
+- Known limitations.
+- Future improvements.
+- Mandatory "My AI Usage" section.
+
+Also create:
+- A Postman collection.
+- An environment example file.
+- Database migration files.
+- GitHub Actions workflow.
+- Useful development documentation.
+
+Remember that the complete, unedited AI chat history must be preserved in the prompts/ directory, exactly as required by the assignment. Do not summarize or rewrite it.
+
+## 11. Interview preparation is part of the deliverable
+
+I don't just want to submit code. I want to understand every part of it.
+
+For every major implementation, maintain an engineering decision log explaining:
+
+- What we implemented.
+- Why we implemented it.
+- What alternatives we considered.
+- What trade-offs we accepted.
+- Potential failure scenarios.
+
+Prepare me for questions such as:
+
+- Why did you choose FastAPI?
+- Why PostgreSQL instead of MongoDB?
+- How does your booking transaction work?
+- How do you prevent race conditions?
+- What is row-level locking?
+- What happens if a server crashes during booking?
+- How does idempotency work?
+- How are JWTs validated?
+- How do you prevent unauthorized cancellations?
+- How does your architecture scale?
+- What would you improve if this were a production system?
+
+Act as an interviewer and challenge my answers.
+
+Do not give me memorized textbook answers. Help me understand the implementation well enough to explain it naturally.
+
+## 12. Strict working methodology
+
+IMPORTANT: Do not generate the entire application in one response.
+
+Work incrementally.
+
+Follow these phases:
+
+Phase 1: Assignment analysis and requirement mapping.
+
+Phase 2: Architecture, database design and technical decisions.
+
+Phase 3: Project setup and development environment.
+
+Phase 4: Backend implementation using TDD.
+
+Phase 5: Frontend implementation.
+
+Phase 6: Integration and end-to-end testing.
+
+Phase 7: Security, concurrency and performance review.
+
+Phase 8: Docker, CI and deployment.
+
+Phase 9: Documentation, screenshots and submission audit.
+
+Phase 10: Mock technical interview.
+
+At the beginning of every phase:
+- Explain what we are building.
+- Explain why we are building it.
+- Identify expected outcomes.
+
+For implementation:
+- Give me exact file paths.
+- Provide complete code for the relevant files.
+- Explain important code decisions.
+- Give exact terminal commands.
+- Tell me how to verify the implementation.
+- Wait for my confirmation before proceeding to the next major task.
+
+Do not assume that a command succeeded. Ask me for its output when verification is necessary.
+
+If you see a better engineering approach, challenge the existing approach and explain why.
+
+## 13. Final objective
+
+Imagine that you are an Incubyte technical evaluator reviewing 1,000 submissions.
+
+Your job is to help me create a submission that makes the evaluator think:
+
+"This candidate understands software engineering beyond simply making APIs and screens work."
+
+Prioritize correctness, engineering judgment, clean implementation, meaningful tests and the ability to defend technical decisions.
+
+Do not optimize for the amount of code generated. Optimize for the quality of the engineering demonstrated.
+
+**Start with Phase 1 only. Analyze the attached PDF thoroughly, identify opportunities to differentiate the project, and present your recommended architecture and execution strategy. Do not write implementation code yet.**
