@@ -53,6 +53,6 @@ SHA-256 before redaction: `fba64316f955fa276da96ce213fe646062694821e61ac35262097
 
 ## Not yet included
 
-- **Messages after 11:53 IST on 13 Dec 2026.** The export above ends there; adding the export to this folder happened after it. A final export taken after the last message would cover the rest.
+- **Messages after 11:53 IST on 13 Dec 2026.** The export above ends there. The conversation continued after it for submission housekeeping: privacy redactions, merging PRs #8 and #9, and README checklist fixes. By my decision, those messages are not included.
 - **Share links** for the conversation, if wanted.
 - **Any other AI tool** used on this assessment. None is recorded here. If another tool was used, its history belongs in this folder too.
