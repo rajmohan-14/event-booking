@@ -486,16 +486,14 @@ Claude was the main tool I used to carry out the work. It generated most of the 
 
 ### Reflection
 
-Working on this assignment helped me understand that building a software product is not just about writing code. It involves understanding requirements, making technical decisions, handling edge cases, testing assumptions, and taking responsibility for the final implementation.
+This assignment helped me understand that building a working application is not just about implementing features. It is equally important to ensure that the system behaves correctly under different conditions, handles edge cases, and maintains data consistency.
 
-I used Claude as a development assistant during parts of this project, but I remained responsible for the engineering decisions and the direction of the implementation. I first focused on understanding the assignment requirements and breaking them into manageable tasks. I then used AI assistance selectively for exploring implementation approaches, identifying potential edge cases, debugging issues, and reviewing possible improvements.
+One of my biggest learnings was around concurrency in ticket booking. Initially, the booking functionality worked correctly during normal testing, but it failed when multiple users tried to book the last available tickets simultaneously. This helped me understand the importance of database transactions, row-level locking, and testing real-world scenarios rather than relying only on basic functional tests.
 
-One of the most valuable parts of this experience was learning to question AI-generated suggestions rather than accepting them immediately. I reviewed proposed changes against the assignment requirements, checked their impact on existing functionality, and used automated tests to validate the implementation. When something did not align with the intended behaviour, I investigated the issue and adjusted the approach.
+Using Claude significantly accelerated my development process, especially when working on API implementation, test generation, database migrations, and documentation. However, I learned that AI-generated code should never be accepted without verification. I had to review implementation decisions, examine test failures, check database behaviour, and validate the application through actual usage. Identifying and fixing issues such as the demo event editing bug reinforced this lesson.
 
-I also learned the importance of maintaining consistency across the application. A change to an API endpoint, for example, could affect frontend behaviour, validation, authentication, or existing tests. This reinforced the need to understand the overall system rather than focusing on individual features in isolation.
+Another important learning was the value of Test-Driven Development. Following the Red-Green-Refactor approach helped me think about expected behaviour and failure conditions before implementing the actual functionality. It also made it easier to identify regressions when making changes.
 
-The biggest lesson for me was that AI can accelerate development, but it cannot replace engineering judgement. Knowing what to build, why a particular approach makes sense, how to identify incorrect suggestions, and how to verify the final result are responsibilities that remain with the developer.
+If I were to approach this assignment again, I would spend more time defining the system's requirements and edge cases before implementation. I would also establish a consistent review process from the beginning and maintain complete development records throughout the project.
 
-I consider this assignment an important learning experience because it improved my ability to work with an unfamiliar codebase, reason about backend and frontend integration, think through edge cases, and validate software systematically.
-
-**My takeaway:** I don't measure my contribution by how many lines of code I personally typed. I measure it by how well I understood the problem, the decisions I made, the problems I solved, and the responsibility I took for the final product.
+Overall, this assignment improved my understanding of backend engineering, database consistency, authentication, automated testing, and responsible AI-assisted development. My biggest takeaway is that AI can improve development speed, but understanding the code, making engineering decisions, and taking responsibility for the final system remain essential.
