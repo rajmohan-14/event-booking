@@ -129,7 +129,7 @@ Each feature was built as a small slice on its own branch:
 
 A commit script refused to commit unless lint, type checks and the tests matched what the message claimed. Branches were merged with merge commits, never squashed, so this history stays visible in `git log`.
 
-On `main` there are 134 non-merge commits: 49 `test`, 45 `feat`, 11 `fix`, 8 `refactor`, 11 `docs`, 4 `build`, 4 `chore` and 2 `ci`, plus 9 merge commits.
+As of `5041ee0`, `main` has 143 non-merge commits: 49 `test`, 45 `feat`, 20 `docs`, 11 `fix`, 8 `refactor`, 4 `build`, 4 `chore` and 2 `ci`, plus 12 merge commits.
 
 ### Examples from the Git history
 
@@ -396,11 +396,11 @@ The app is live at **https://lumen-0tc4.onrender.com** on Render's free plan, an
 | TDD with Red-Green-Refactor visible in commits | ✅ | `git log`; [Section 4](#4-test-driven-development) | Some frontend page tests were written alongside the pages, as their commit messages state |
 | High coverage with meaningful tests | ✅ backend | 98% backend coverage | Frontend coverage not measured |
 | Clean code, SOLID, documented | ✅ | Layered backend, strict mypy and ESLint, `docs/decisions.md` | |
-| Frequent, descriptive commits | ✅ | 143 commits on `main` (Conventional Commits) | |
-| AI co-author on AI-assisted commits, after two empty lines | ✅ | All 143 commits on `main` | The trailer is `Co-authored-by: Claude <noreply@anthropic.com>`, not the PDF's example address ([see below](#11-my-ai-usage)) |
-| README: explanation, local setup, screenshots, My AI Usage | ⚠️ | This file | The personal reflection in My AI Usage is still to be written |
+| Frequent, descriptive commits | ✅ | Over 150 commits on `main` (Conventional Commits) | |
+| AI co-author on AI-assisted commits, after two empty lines | ✅ | Every commit on `main` | The trailer is `Co-authored-by: Claude <noreply@anthropic.com>`, not the PDF's example address ([see below](#11-my-ai-usage)) |
+| README: explanation, local setup, screenshots, My AI Usage | ✅ | This file | Reflection written by me, in [My AI Usage](#reflection) |
 | Test report | ✅ | [Section 5](#5-test-report), [`docs/test-report.md`](docs/test-report.md) | |
-| `prompts/` with every AI session, unedited | ⚠️ | [`prompts/`](prompts/) | Incomplete: see [`prompts/README.md`](prompts/README.md) for what is still missing |
+| `prompts/` with every AI session, unedited | ⚠️ | [`prompts/`](prompts/) | The chat history covers the conversation up to 11:53 IST on 13 Dec 2026, redacted only as the PDF allows (see [`prompts/README.md`](prompts/README.md)). Later messages are not included; they cover submission housekeeping: privacy redactions, merging PRs #8 and #9, and README checklist fixes. |
 | Fresh repository, first commit after receiving the assignment | ✅ | First commit: 11 Dec 2026, 00:04 IST | |
 | Optional: deployed application | ✅ | https://lumen-0tc4.onrender.com | Free plan: cold starts, and the database expires 30 days after creation |
 | Public repository or Git bundle | ✅ | https://github.com/rajmohan-14/event-booking | |
@@ -411,7 +411,7 @@ The app is live at **https://lumen-0tc4.onrender.com** on Render's free plan, an
 
 ### Tools
 
-I used **Claude** (Anthropic), through the Claude app, as my AI development assistant from 10 to 13 December 2026. The complete chat history is in [`prompts/`](prompts/). Every AI-assisted commit carries `Co-authored-by: Claude <noreply@anthropic.com>` after two empty lines, as the assignment requires.
+I used **Claude** (Anthropic), through the Claude app, as my AI development assistant from 10 to 13 December 2026. The chat history, up to 11:53 IST on 13 Dec 2026, is in [`prompts/`](prompts/). Every AI-assisted commit carries `Co-authored-by: Claude <noreply@anthropic.com>` after two empty lines, as the assignment requires.
 
 ### How I approached the assignment
 
