@@ -1054,7 +1054,7 @@ I'll build in a fresh folder instead of deleting the old one:
 
 </details>
 
-I created the empty public repo **github.com/rajmohan-14/event-booking**, but I couldn't push to it. This session's GitHub connection is signed in as a different account, **Sourabh-kr823**, which has no write access to your repo.
+I created the empty public repo **github.com/rajmohan-14/event-booking**, but I couldn't push to it. This session's GitHub connection is signed in as a different account, **[redacted-username]**, which has no write access to your repo.
 
 All 12 commits are ready in **event-booking.bundle**, authored as Raj Mohan with the Claude co-author line. I rebuilt them on a clean repo, and every test step failed or passed as expected, ending with 22 tests passing. To push them, run these four commands from the folder where you downloaded the bundle (Terminal, or Git Bash on Windows):
 
@@ -1101,8 +1101,8 @@ I'll open your Claude connector settings in the built-in browser, which is alrea
 
 I can't switch the GitHub connection myself. It's an account setting, and the built-in browser isn't signed in to your Claude account. I won't sign in to your Claude account for you, so this one is yours to do. It takes about a minute:
 
-1. **Make sure GitHub is signed in as rajmohan-14** in the browser you'll use. If GitHub there is signed in as Sourabh-kr823, sign out first, or the connection will link Sourabh's account again.
-2. In Claude, open **Settings → Connectors**, find **GitHub**, and **disconnect** it (it's currently linked to Sourabh-kr823).
+1. **Make sure GitHub is signed in as rajmohan-14** in the browser you'll use. If GitHub there is signed in as [redacted-username], sign out first, or the connection will link [redacted-username]'s account again.
+2. In Claude, open **Settings → Connectors**, find **GitHub**, and **disconnect** it (it's currently linked to [redacted-username]).
 3. **Connect GitHub again** and sign in as **rajmohan-14**.
 4. When GitHub asks which repositories Claude can access, include **event-booking**, or allow all repositories.
 
@@ -1141,11 +1141,11 @@ The repo is still empty, so nothing has been pushed yet. Next I'll check whether
 
 The switch didn't go through. I checked three things:
 
-- **This session's GitHub connection** still shows only Sourabh-kr823's repositories.
+- **This session's GitHub connection** still shows only [redacted-username]'s repositories.
 - **rajmohan-14's GitHub settings** show that Claude was never authorized, and the Claude GitHub app isn't installed. The account only lists Cursor, GitGuardian, Render, Vercel and a few older apps.
 - **`rajmohan-14/event-booking`** is still empty.
 
-So the reconnect either didn't finish or signed in to GitHub as Sourabh-kr823 again. That happens when the browser you used is still signed in to GitHub as Sourabh.
+So the reconnect either didn't finish or signed in to GitHub as [redacted-username] again. That happens when the browser you used is still signed in to GitHub as [redacted-username].
 
 You have two ways forward.
 
