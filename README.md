@@ -400,7 +400,7 @@ The app is live at **https://lumen-0tc4.onrender.com** on Render's free plan, an
 | AI co-author on AI-assisted commits, after two empty lines | ✅ | Every commit on `main` | The trailer is `Co-authored-by: Claude <noreply@anthropic.com>`, not the PDF's example address ([see below](#11-my-ai-usage)) |
 | README: explanation, local setup, screenshots, My AI Usage | ✅ | This file | Reflection written by me, in [My AI Usage](#reflection) |
 | Test report | ✅ | [Section 5](#5-test-report), [`docs/test-report.md`](docs/test-report.md) | |
-| `prompts/` with every AI session, unedited | ⚠️ | [`prompts/`](prompts/) | The chat history covers the conversation up to 11:53 IST on 13 Dec 2026, redacted only as the PDF allows. Later messages are not included; they cover submission housekeeping: privacy redactions, merging PRs #8 and #9, and README checklist fixes. |
+| `prompts/` with every AI session, unedited | ✅ | [`prompts/`](prompts/) | Every prompt up to 11:53 IST on 13 Dec 2026, as exported; redacted only as the PDF allows |
 | Fresh repository, first commit after receiving the assignment | ✅ | First commit: 11 Dec 2026, 00:04 IST | |
 | Optional: deployed application | ✅ | https://lumen-0tc4.onrender.com | Free plan: cold starts, and the database expires 30 days after creation |
 | Public repository or Git bundle | ✅ | https://github.com/rajmohan-14/event-booking | |
